@@ -65,26 +65,30 @@ struct look_recipe {
 };
 
 /*
- * Chrome0 is a mechanism test, not a tuned Classic Chrome: every usable record (2..10) loses 64
- * raw saturation. Records 0/1 also feed a neighbouring LUT transfer and stay stock. The CalRn
- * entries add +384 raw saturation to record n alone, to find on the camera which hues it moves.
+ * Only records 0, 1, 2, 6, 7, 8 and 9 act: the stock source mask 0x03C7 of this table enables just
+ * these in Olympus' own colour-correction code (olympus-e120-lab WORKSPACE-PIXELS.md, run on exactly
+ * this Muted table). Records 0/1 also lie in a neighbouring table's overlong LUT transfer, but that
+ * transfer reads the stock table, never our copy, so editing them in the copy is harmless.
+ *
+ * Chrome0 is a mechanism test, not a tuned Classic Chrome: every active record loses 64 raw
+ * saturation. CalRn adds +384 raw saturation to record n alone, to see on the camera which hues it
+ * moves (record 1 acts on blue sky in an OM Workspace render).
  */
 #define LOOK_DESAT(r) { (r), LOOK_S, -64 }
 static const struct look_edit look_chrome0[] = {
-	LOOK_DESAT(2), LOOK_DESAT(3), LOOK_DESAT(4), LOOK_DESAT(5), LOOK_DESAT(6),
-	LOOK_DESAT(7), LOOK_DESAT(8), LOOK_DESAT(9), LOOK_DESAT(10),
+	LOOK_DESAT(0), LOOK_DESAT(1), LOOK_DESAT(2), LOOK_DESAT(6),
+	LOOK_DESAT(7), LOOK_DESAT(8), LOOK_DESAT(9),
 };
 #define LOOK_CAL(r) static const struct look_edit look_cal##r[] = { { (r), LOOK_S, 384 } }
-LOOK_CAL(2); LOOK_CAL(3); LOOK_CAL(4); LOOK_CAL(5); LOOK_CAL(6);
-LOOK_CAL(7); LOOK_CAL(8); LOOK_CAL(9); LOOK_CAL(10);
+LOOK_CAL(0); LOOK_CAL(1); LOOK_CAL(2); LOOK_CAL(6); LOOK_CAL(7); LOOK_CAL(8); LOOK_CAL(9);
 
 #define LOOK_R(nm, e) { nm, e, sizeof(e) / sizeof(e[0]) }
 static const struct look_recipe look_recipes[] = {
 	{ "Stock", NULL, 0 },
 	LOOK_R("Chrome0", look_chrome0),
-	LOOK_R("CalR2", look_cal2), LOOK_R("CalR3", look_cal3), LOOK_R("CalR4", look_cal4),
-	LOOK_R("CalR5", look_cal5), LOOK_R("CalR6", look_cal6), LOOK_R("CalR7", look_cal7),
-	LOOK_R("CalR8", look_cal8), LOOK_R("CalR9", look_cal9), LOOK_R("CalR10", look_cal10),
+	LOOK_R("CalR0", look_cal0), LOOK_R("CalR1", look_cal1), LOOK_R("CalR2", look_cal2),
+	LOOK_R("CalR6", look_cal6), LOOK_R("CalR7", look_cal7), LOOK_R("CalR8", look_cal8),
+	LOOK_R("CalR9", look_cal9),
 };
 
 #define LOOK_RECIPES (sizeof(look_recipes) / sizeof(look_recipes[0]))
@@ -92,8 +96,7 @@ static const struct look_recipe look_recipes[] = {
 /* One name per recipe and nothing else: FENYKL_CFG_ENUM counts the array (a NULL terminator
    would become an empty 12th value that cfg rejects and the settings tab dereferences). */
 static const char *const look_names[] = {
-	"Stock", "Chrome0", "CalR2", "CalR3", "CalR4", "CalR5", "CalR6", "CalR7", "CalR8",
-	"CalR9", "CalR10",
+	"Stock", "Chrome0", "CalR0", "CalR1", "CalR2", "CalR6", "CalR7", "CalR8", "CalR9",
 };
 _Static_assert(sizeof(look_names) / sizeof(look_names[0]) == LOOK_RECIPES,
 	       "one look name per recipe");

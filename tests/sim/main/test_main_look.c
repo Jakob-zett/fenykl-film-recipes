@@ -151,7 +151,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	sim_run(5 * LOOK_PERIOD);
 	CHECK(9, look_st.stores == 2 && sim_word(0) == look_ptr(0, 0));
 
-	/* CalR2: into copy 1, copy 0 untouched */
+	/* recipe 2 (CalR0): into copy 1, copy 0 untouched */
 	main_look_sel = 2;
 	sim_run(LOOK_PERIOD);
 	CHECK(10, sim_word(0) == look_ptr(0, 1) && sim_word(1) == look_ptr(1, 1));
@@ -159,7 +159,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	CHECK(31, sim_copy_is(0, 0, 1));
 	CHECK(32, sim_copy_is(1, 1, 2));
 
-	/* CalR3 at once: copy 0 rests for LOOK_QUIET first, then takes it */
+	/* recipe 3 (CalR1) at once: copy 0 rests for LOOK_QUIET first, then takes it */
 	main_look_sel = 3;
 	sim_run(LOOK_PERIOD);
 	CHECK(12, sim_word(0) == look_ptr(0, 1) && sim_copy_is(0, 0, 1));
