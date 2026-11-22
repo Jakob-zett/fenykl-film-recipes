@@ -89,10 +89,14 @@ static const struct look_recipe look_recipes[] = {
 
 #define LOOK_RECIPES (sizeof(look_recipes) / sizeof(look_recipes[0]))
 
-static const char *const look_names[LOOK_RECIPES + 1] = {
+/* One name per recipe and nothing else: FENYKL_CFG_ENUM counts the array (a NULL terminator
+   would become an empty 12th value that cfg rejects and the settings tab dereferences). */
+static const char *const look_names[] = {
 	"Stock", "Chrome0", "CalR2", "CalR3", "CalR4", "CalR5", "CalR6", "CalR7", "CalR8",
-	"CalR9", "CalR10", NULL,
+	"CalR9", "CalR10",
 };
+_Static_assert(sizeof(look_names) / sizeof(look_names[0]) == LOOK_RECIPES,
+	       "one look name per recipe");
 
 static void main_look_apply(const struct fenykl_cfg_opt *o, int32_t old);
 

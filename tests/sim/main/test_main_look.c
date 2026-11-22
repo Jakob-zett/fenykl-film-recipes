@@ -6,7 +6,8 @@
  * store; a recipe change into the other copy, the old one left as it was; no refill of a copy that
  * rested less than the quiet time; the restore to Stock; the refusal on a stock checksum mismatch
  * and on a word holding neither stock nor copy; a word the firmware put back to stock (copy dropped,
- * stored again). Logging is compiled out. plugin_main sets sim_exit_code to 0 or the number of the first failed check.
+ * stored again); and the option declaration as cfg and the settings tab accept it. Logging is
+ * compiled out. plugin_main sets sim_exit_code to 0 or the number of the first failed check.
  */
 /* The log library is not initialised in the simulator: every log call compiles to nothing. */
 #define FENYKL_LOG_COMPILE_LEVEL (-1)
@@ -91,9 +92,42 @@ static uint32_t sim_word(unsigned int t)
 	return fenykl_rd32(look_tables[t].word);
 }
 
+static unsigned int sim_len(const char *s)
+{
+	unsigned int n = 0;
+
+	while (s[n])
+		n++;
+	return n;
+}
+
+/* The option as cfg (fcfg_opt_ok) and the settings tab (fui_opt_ok) accept it: one plain, short,
+   non-NULL name per recipe, at most the tab's 26 values, label and name within their limits. */
+static void sim_option(void)
+{
+	const struct fenykl_cfg_opt *o = &fenykl_cfg_main_look_sel;
+
+	CHECK(40, o->type == FENYKL_CFG_ENUM && o->min == 0 && o->def == 0);
+	CHECK(41, o->max == (int32_t)LOOK_RECIPES - 1 && o->max + 1 <= 26);
+	CHECK(42, o->label && sim_len(o->label) <= FENYKL_CFG_LABEL_MAX &&
+		  sim_len(o->name) <= FENYKL_CFG_NAME_MAX);
+	for (int32_t i = 0; i <= o->max; i++) {
+		const char *n = o->names[i];
+
+		CHECK(43, n != NULL);
+		if (!n)
+			return;
+		CHECK(44, sim_len(n) >= 1 && sim_len(n) <= FENYKL_CFG_LABEL_MAX);
+		for (const char *c = n; *c; c++)
+			CHECK(45, *c > ' ' && *c != '=' && *c < 127);
+		CHECK(46, n == look_recipes[i].name || sim_len(n) == sim_len(look_recipes[i].name));
+	}
+}
+
 void plugin_main(uint32_t load_base, uint32_t image_size)
 {
 	(void)load_base, (void)image_size;
+	sim_option();
 	sim_stock();
 	main_look_start();
 
