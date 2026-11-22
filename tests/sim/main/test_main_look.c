@@ -1,0 +1,173 @@
+/*
+ * The E-M10 II "Muted look" option (sdk/projects/main/main_look.c) on fake Muted descriptor words and
+ * stock tables at their real addresses (a deterministic byte pattern with its own checksums), with
+ * look_fw.S for the interrupt mask and the D-cache flush. Checks: nothing stored while Stock; the
+ * first store (uncached copy = stock + recipe, stock untouched, both tables); kept without a new
+ * store; a recipe change into the other copy, the old one left as it was; no refill of a copy that
+ * rested less than the quiet time; the restore to Stock; the refusal on a stock checksum mismatch
+ * and on a word holding neither stock nor copy; a word the firmware put back to stock (copy dropped,
+ * stored again). Logging is compiled out. plugin_main sets sim_exit_code to 0 or the number of the first failed check.
+ */
+/* The log library is not initialised in the simulator: every log call compiles to nothing. */
+#define FENYKL_LOG_COMPILE_LEVEL (-1)
+#define LOOK_FNV_SRGB 0xFB520E15u
+#define LOOK_FNV_ADOBE 0xD4F34CBDu
+#include "../../../sdk/projects/main/main_look.c"
+
+#define CHECK(n, cond)					\
+	do {						\
+		if (!(cond) && !sim_fail)		\
+			sim_fail = (n);			\
+	} while (0)
+
+uint32_t sim_exit_code = 99;
+uint32_t sim_masked, sim_psw, sim_flushes;	/* look_fw.S */
+static uint32_t sim_fail;
+
+#define SIM_LO 0x605EEFF0u
+#define SIM_HI (0x605EFBC4u + LOOK_TABLE_BYTES)
+
+static uint8_t sim_pat(uint32_t a)
+{
+	return (uint8_t)(a * 7u + (a >> 8) * 13u + 3u);
+}
+
+static void sim_stock(void)
+{
+	for (uint32_t a = SIM_LO; a < SIM_HI; a++)
+		fenykl_wr8(a, sim_pat(a));
+	fenykl_wr32(look_tables[0].word, look_tables[0].stock);
+	fenykl_wr32(look_tables[1].word, look_tables[1].stock);
+}
+
+static bool sim_stock_intact(void)
+{
+	for (uint32_t a = SIM_LO; a < SIM_HI; a++)
+		if (fenykl_rd8(a) != sim_pat(a))
+			return false;
+	return true;
+}
+
+static void sim_run(unsigned int ticks)
+{
+	while (ticks--)
+		main_look_tick();
+}
+
+/* Copy (table t, copy k) equals the stock table with recipe r applied. */
+static bool sim_copy_is(unsigned int t, unsigned int k, int r)
+{
+	const volatile uint8_t *c = look_copy(t, k);
+	const struct look_recipe *rc = &look_recipes[r];
+
+	for (uint32_t i = 0; i < LOOK_TABLE_BYTES; i++) {
+		uint8_t want = sim_pat(look_tables[t].stock + i);
+		bool edited = false;
+
+		for (unsigned int e = 0; e < rc->n; e++) {
+			uint32_t at = rc->edits[e].record * LOOK_RECORD_BYTES + 12u + 2u * rc->edits[e].axis;
+
+			if (i == at || i == at + 1) {
+				int32_t v = (int16_t)(sim_pat(look_tables[t].stock + at) |
+						      sim_pat(look_tables[t].stock + at + 1) << 8);
+
+				v += rc->edits[e].delta;
+				v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+				want = i == at ? (uint8_t)v : (uint8_t)((uint16_t)v >> 8);
+				edited = true;
+			}
+		}
+		(void)edited;
+		if (c[i] != want)
+			return false;
+	}
+	return true;
+}
+
+
+
+static uint32_t sim_word(unsigned int t)
+{
+	return fenykl_rd32(look_tables[t].word);
+}
+
+void plugin_main(uint32_t load_base, uint32_t image_size)
+{
+	(void)load_base, (void)image_size;
+	sim_stock();
+	main_look_start();
+
+	/* Stock: nothing stored */
+	main_look_sel = 0;
+	sim_run(30);
+	CHECK(1, sim_word(0) == look_tables[0].stock && sim_word(1) == look_tables[1].stock);
+	CHECK(2, look_st.stores == 0 && sim_masked == 0);
+
+	/* Chrome0: both tables point at copy 0 = stock + recipe, under the mask, flushed */
+	main_look_sel = 1;
+	sim_run(LOOK_PERIOD);
+	CHECK(3, sim_word(0) == look_ptr(0, 0) && sim_word(1) == look_ptr(1, 0));
+	CHECK(4, look_ptr(0, 0) >= 0xA0000000u && look_ptr(0, 0) % 64 == 0);
+	CHECK(5, sim_copy_is(0, 0, 1) && sim_copy_is(1, 0, 1));
+	CHECK(6, sim_stock_intact());
+	CHECK(7, sim_masked == 2 && sim_psw == 0x700 && sim_flushes >= 4);
+	CHECK(8, look_st.stores == 2);
+
+	/* kept */
+	sim_run(5 * LOOK_PERIOD);
+	CHECK(9, look_st.stores == 2 && sim_word(0) == look_ptr(0, 0));
+
+	/* CalR2: into copy 1, copy 0 untouched */
+	main_look_sel = 2;
+	sim_run(LOOK_PERIOD);
+	CHECK(10, sim_word(0) == look_ptr(0, 1) && sim_word(1) == look_ptr(1, 1));
+	CHECK(11, sim_copy_is(0, 1, 2));
+	CHECK(31, sim_copy_is(0, 0, 1));
+	CHECK(32, sim_copy_is(1, 1, 2));
+
+	/* CalR3 at once: copy 0 rests for LOOK_QUIET first, then takes it */
+	main_look_sel = 3;
+	sim_run(LOOK_PERIOD);
+	CHECK(12, sim_word(0) == look_ptr(0, 1) && sim_copy_is(0, 0, 1));
+	sim_run(LOOK_QUIET + LOOK_PERIOD);
+	CHECK(13, sim_word(0) == look_ptr(0, 0) && sim_copy_is(0, 0, 3) && sim_copy_is(0, 1, 2));
+
+	/* Stock again: stock words back */
+	main_look_sel = 0;
+	sim_run(LOOK_PERIOD);
+	CHECK(14, sim_word(0) == look_tables[0].stock && sim_word(1) == look_tables[1].stock);
+	CHECK(15, look_st.active[0] == -1 && look_st.restores == 2 && sim_stock_intact());
+
+	/* a stock table that is not the expected one: refused, word left alone */
+	fenykl_wr8(0x605EEFF0u + 100u, (uint8_t)(sim_pat(0x605EEFF0u + 100u) ^ 0x5A));
+	main_look_sel = 1;
+	sim_run(LOOK_QUIET + 2 * LOOK_PERIOD);
+	CHECK(16, sim_word(0) == look_tables[0].stock && look_st.refused > 0);
+	fenykl_wr8(0x605EEFF0u + 100u, sim_pat(0x605EEFF0u + 100u));
+	sim_run(LOOK_PERIOD);
+	CHECK(17, sim_word(0) == look_ptr(0, (unsigned int)look_st.active[0]) && look_st.active[0] >= 0);
+	CHECK(18, sim_copy_is(0, (unsigned int)look_st.active[0], 1));
+
+	/* the firmware put the stock word back (reload): copy dropped, stored again */
+	unsigned int was = (unsigned int)look_st.active[0];
+
+	fenykl_wr32(look_tables[0].word, look_tables[0].stock);
+	sim_run(LOOK_PERIOD);
+	CHECK(19, look_st.active[0] == -1 || sim_word(0) != look_tables[0].stock);
+	sim_run(LOOK_QUIET + 2 * LOOK_PERIOD);
+	CHECK(20, look_st.active[0] >= 0 && sim_word(0) == look_ptr(0, (unsigned int)look_st.active[0]));
+	CHECK(21, sim_copy_is(0, (unsigned int)look_st.active[0], 1));
+	(void)was;
+
+	/* a word holding something else: never written */
+	main_look_sel = 0;
+	sim_run(LOOK_PERIOD);
+	fenykl_wr32(look_tables[1].word, 0x61234560u);
+	main_look_sel = 4;
+	sim_run(LOOK_QUIET + 2 * LOOK_PERIOD);
+	CHECK(22, sim_word(1) == 0x61234560u && look_st.active[1] == -1);
+	CHECK(23, sim_word(0) == look_ptr(0, (unsigned int)look_st.active[0]));
+	CHECK(24, sim_stock_intact());
+
+	sim_exit_code = sim_fail;
+}

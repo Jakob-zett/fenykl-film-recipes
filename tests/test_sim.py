@@ -24,6 +24,9 @@ firmware functions placed at their real firmware addresses. Every C test program
   interrupt mask, no store while the copy holds, a rebuilt registry, a stock changed in place, a slot
   moved to the override table (also one holding the copy), invalid objects and entries refused, the
   restore.
+- main_look: the main plugin's E-M10 II "Muted look" (sdk/projects/main/main_look.c) on fake Muted
+  descriptor words and tables: stores, kept, recipe change into the other copy, the quiet time, the
+  restore, checksum and foreign-word refusals, a word put back by the firmware.
 - afc_sm: the contrast client's attach/detach state machine (sdk/lib/afc_sm.c): boot delay, settle
   and cooldown, the stop on a gate, the callback's stop, a stop pending while live view is off, and
   every error path ending passive.
@@ -139,6 +142,17 @@ PROGRAMS = {
         ],
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
         "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore"],
+        "target": EM10II,
+    },
+    "main_look": {
+        "sources": [
+            SIM / "main" / "test_main_look.c",
+            SIM / "main" / "look_fw.S",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore", "irq_lock", "irq_unlock",
+                   "dcache_flush_all"],
         "target": EM10II,
     },
     "afc_sm": {

@@ -7,6 +7,7 @@
  */
 #include "main.h"
 #include "main_rbswap.h"
+#include "main_look.h"
 #if FENYKL_HAS_AFC
 #include <afc.h>
 #endif
@@ -77,6 +78,7 @@ static void main_log_apply(const struct fenykl_cfg_opt *o, int32_t old)
 		fenykl_log_set_level(main_feats[i]->log, level);
 	main_fn_set_level(level);
 	main_rbswap_set_level(level);
+	main_look_set_level(level);
 	if (o)
 		fenykl_log_info(&main_log, "log level %s (was %s)", main_log_names[main_log_level],
 				main_log_names[old]);
@@ -262,6 +264,7 @@ static void main_status(const struct fenykl_hud_stats *hs)
 			main_feats[i]->status();
 	main_fn_status();
 	main_rbswap_status();
+	main_look_status();
 }
 
 void plugin_main(uint32_t load_base, uint32_t image_size)
@@ -275,6 +278,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	main_start_cfg();
 #if FENYKL_HAS_WB_BASE
 	main_rbswap_start();
+	main_look_start();
 #endif
 	main_start_ui();
 #if MAIN_HUD
@@ -298,6 +302,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 		main_log_gui();
 		main_fn_tick();
 		main_rbswap_tick();
+		main_look_tick();
 		if (slow)
 			fenykl_ui_tick();
 		for (unsigned int i = 0; main_st.drawing && main_feats[i]; i++)
