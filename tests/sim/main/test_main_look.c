@@ -11,6 +11,7 @@
  */
 /* The log library is not initialised in the simulator: every log call compiles to nothing. */
 #define FENYKL_LOG_COMPILE_LEVEL (-1)
+#define LOOK_TONE_FNV 0xF31391C5u	/* sim tone table: min(1023, 4 i) */
 #define LOOK_FNV_SRGB 0xFB520E15u
 #define LOOK_FNV_ADOBE 0xD4F34CBDu
 #include "../../../sdk/projects/main/main_look.c"
@@ -125,7 +126,10 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	(void)load_base, (void)image_size;
 	sim_option();
 	sim_stock();
+	for (unsigned int i = 0; i < 256; i++)
+		fenykl_wr16(LOOK_TONE_ADDR + 2u * i, (uint16_t)(4u * i > 1023u ? 1023u : 4u * i));
 	main_look_start();
+	CHECK(50, look_tone.ready);
 
 	/* Stock: nothing stored */
 	main_look_sel = 0;
@@ -199,6 +203,22 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	CHECK(22, sim_word(1) == 0x61234560u && look_st.active[1] == -1);
 	CHECK(23, sim_word(0) == look_ptr(0, (unsigned int)look_st.active[0]));
 	CHECK(24, sim_stock_intact());
+
+	/* tone and WB: recipe 2 (first Fuji look) writes its curve and reports its gains */
+	main_look_sel = 2;
+	sim_run(LOOK_PERIOD);
+	CHECK(51, look_tone_is(look_recipes[2].tone) && look_tone.now == look_recipes[2].tone);
+	CHECK(52, main_look_wb_gain_r() == look_recipes[2].wb_r && main_look_wb_gain_b() == look_recipes[2].wb_b);
+	/* Stock: stock curve back, unity gains */
+	main_look_sel = 0;
+	sim_run(LOOK_PERIOD);
+	CHECK(53, look_tone_is(NULL) && fenykl_rd16(LOOK_TONE_ADDR + 2u * 100u) == 400u);
+	CHECK(54, main_look_wb_gain_r() == 4096 && main_look_wb_gain_b() == 4096);
+	/* a table the firmware changed is left alone */
+	fenykl_wr16(LOOK_TONE_ADDR + 2u * 10u, 7u);
+	main_look_sel = 2;
+	sim_run(LOOK_PERIOD);
+	CHECK(55, fenykl_rd16(LOOK_TONE_ADDR + 2u * 10u) == 7u && look_tone.refused);
 
 	sim_exit_code = sim_fail;
 }

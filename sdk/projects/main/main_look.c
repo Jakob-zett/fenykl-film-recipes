@@ -67,6 +67,8 @@ static const struct look_table look_tables[] = {
 struct look_recipe {
 	const char *name;
 	const int16_t (*coef)[3];	/* [12][H,S,L]; NULL = stock table */
+	int16_t wb_r, wb_b;		/* Q12 gains on rows R/B of the colour-matrix bases; 0 = none */
+	const uint16_t *tone;		/* Muted Y tone curve, 256 x 0..1023; NULL = stock */
 };
 
 /* Mechanism test: every colour +300 raw saturation, unmistakable on the camera. */
@@ -76,8 +78,8 @@ static const int16_t look_c_test[12][3] = {
 };
 
 static const struct look_recipe look_recipes[] = {
-	{ "Stock", NULL },
-	{ "Test", look_c_test },
+	{ "Stock", NULL, 0, 0, NULL },
+	{ "Test", look_c_test, 0, 0, NULL },
 	LOOK_FUJI_RECIPES
 };
 
@@ -256,6 +258,82 @@ static void look_assert(unsigned int t, int r)
 			n, look_ptr(t, n));
 }
 
+/*
+ * Tone: the Muted Y tone curve at contrast 0 (0x605DF74E, 256 x u16, referenced only by the Muted
+ * branch of the tone picker) is rewritten in place with the recipe's curve; Stock writes the stock
+ * values back. The table has no pointer to repoint (the picker loads it as an immediate), so the
+ * contents change; written through the uncached alias, only from the checked stock or from a curve
+ * this module wrote. Like the H/S/L table it reaches photos when the parameter block is rebuilt.
+ */
+static struct {
+	uint16_t stock[256];
+	const uint16_t *now;		/* curve in the table: stock (NULL) or a recipe's */
+	bool ready, refused;
+} look_tone;
+
+static volatile uint16_t *look_tone_table(void)
+{
+	return FENYKL_UNCACHED(LOOK_TONE_ADDR);
+}
+
+static void look_tone_start(void)
+{
+	volatile uint16_t *t = look_tone_table();
+	uint32_t fnv;
+
+	for (unsigned int i = 0; i < 256; i++)
+		look_tone.stock[i] = t[i];
+	fnv = look_fnv((const volatile uint8_t *)look_tone.stock, 512);
+	look_tone.ready = fnv == LOOK_TONE_FNV;
+	fenykl_log_info(&main_look_log, "tone %08x: fnv %08x, ready %d", LOOK_TONE_ADDR, fnv,
+			look_tone.ready);
+}
+
+static bool look_tone_is(const uint16_t *want)
+{
+	volatile uint16_t *t = look_tone_table();
+	const uint16_t *w = want ? want : look_tone.stock;
+
+	for (unsigned int i = 0; i < 256; i++)
+		if (t[i] != w[i])
+			return false;
+	return true;
+}
+
+static void look_tone_assert(const uint16_t *want)
+{
+	volatile uint16_t *t = look_tone_table();
+	const uint16_t *w = want ? want : look_tone.stock;
+
+	if (!look_tone.ready || want == look_tone.now)
+		return;
+	if (!look_tone_is(look_tone.now)) {		/* someone else changed it: hands off */
+		if (!look_tone.refused)
+			fenykl_log_err(&main_look_log, "tone table changed by the firmware: left alone");
+		look_tone.refused = true;
+		return;
+	}
+	for (unsigned int i = 0; i < 256; i++)
+		t[i] = w[i];
+	fenykl_dcache_flush();
+	look_tone.now = want;
+	fenykl_log_info(&main_look_log, "tone %s", want ? "recipe curve" : "stock back");
+}
+
+int32_t main_look_wb_gain_r(void)
+{
+	int r = main_look_sel;
+
+	return r > 0 && (unsigned int)r < LOOK_RECIPES && look_recipes[r].wb_r ? look_recipes[r].wb_r : 4096;
+}
+
+int32_t main_look_wb_gain_b(void)
+{
+	int r = main_look_sel;
+
+	return r > 0 && (unsigned int)r < LOOK_RECIPES && look_recipes[r].wb_b ? look_recipes[r].wb_b : 4096;
+}
+
 static void main_look_apply(const struct fenykl_cfg_opt *o, int32_t old)
 {
 	(void)o;
@@ -265,6 +343,7 @@ static void main_look_apply(const struct fenykl_cfg_opt *o, int32_t old)
 
 void main_look_start(void)
 {
+	look_tone_start();
 	for (unsigned int t = 0; t < LOOK_N; t++) {
 		const struct look_table *tb = &look_tables[t];
 
@@ -286,6 +365,7 @@ void main_look_tick(void)
 		r = 0;
 	for (unsigned int t = 0; t < LOOK_N; t++)
 		look_assert(t, r);
+	look_tone_assert(look_recipes[r].tone);
 }
 
 void main_look_set_level(unsigned int level)

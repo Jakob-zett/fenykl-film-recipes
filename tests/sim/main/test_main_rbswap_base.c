@@ -197,5 +197,18 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	sim_cloned_off(main, ovr);
 	sim_unrecorded(main);
 	sim_lost(main);
+	/* WB transform: no swap, rows 0/2 scaled by Q12 gains (main_look's recipe WB) */
+	main_rbswap_base_restore(0);
+	main_rbswap_base_set_xform(false, 5120, 3277);
+	fenykl_wr32(fenykl_wb_base_slot(0), (uint32_t)sim_stock.m);
+	CHECK(90, main_rbswap_base_assert(0) >= 0);
+	{
+		const volatile int16_t *c = main_rbswap_base_copy(0);
+
+		CHECK(91, c[0] == (int16_t)((0x14A * 5120 + 2048) / 4096) && c[3] == -0x3A &&
+			  c[8] == (int16_t)((0x14B * 3277 + 2048) / 4096) && c[1] == (int16_t)((-0x2E * 5120 - 2048) / 4096));
+	}
+	main_rbswap_base_set_xform(true, 4096, 4096);
+
 	sim_exit_code = sim_fail;
 }

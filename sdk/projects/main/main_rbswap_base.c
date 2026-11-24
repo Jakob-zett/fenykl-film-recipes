@@ -57,7 +57,28 @@ static bool main_rbswap_base_valid(uint32_t stock)
 	return fenykl_dram_ptr(stock, 2) && a - mats >= sizeof(main_rbswap_base_mats);
 }
 
-/* The stock base, read now through the uncached alias, with rows 0 and 2 exchanged. */
+/* The transform the copies carry: rows 0 and 2 exchanged (the R/B swap) and then rows 0 and 2
+   scaled by Q12 gains (a recipe's white-balance shift, main_look.c); default: swap, unity. */
+static struct {
+	bool swap;
+	int32_t gain_r, gain_b;
+} main_rbswap_base_xf = { true, 4096, 4096 };
+
+void main_rbswap_base_set_xform(bool swap, int32_t gain_r, int32_t gain_b)
+{
+	main_rbswap_base_xf.swap = swap;
+	main_rbswap_base_xf.gain_r = gain_r;
+	main_rbswap_base_xf.gain_b = gain_b;
+}
+
+static int16_t main_rbswap_base_scale(int16_t v, int32_t g)
+{
+	int32_t r = ((int32_t)v * g + (v < 0 ? -2048 : 2048)) / 4096;
+
+	return (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r);
+}
+
+/* The stock base, read now through the uncached alias, with the transform applied. */
 static void main_rbswap_base_swapped(int16_t *s, uint32_t stock)
 {
 	const volatile int16_t *b = FENYKL_UNCACHED(stock);
@@ -65,7 +86,15 @@ static void main_rbswap_base_swapped(int16_t *s, uint32_t stock)
 
 	for (unsigned int i = 0; i < FENYKL_WB_MAT_N; i++)
 		m[i] = b[i];
-	main_rbswap_pxm(s, m);
+	if (main_rbswap_base_xf.swap)
+		main_rbswap_pxm(s, m);
+	else
+		for (unsigned int i = 0; i < FENYKL_WB_MAT_N; i++)
+			s[i] = m[i];
+	for (unsigned int c = 0; c < 3; c++) {
+		s[c] = main_rbswap_base_scale(s[c], main_rbswap_base_xf.gain_r);
+		s[6 + c] = main_rbswap_base_scale(s[6 + c], main_rbswap_base_xf.gain_b);
+	}
 }
 
 static bool main_rbswap_base_same(const volatile int16_t *copy, uint32_t stock)

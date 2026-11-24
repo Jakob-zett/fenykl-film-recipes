@@ -45,6 +45,9 @@ struct main_rbswap_base {
  * previous stock object (a moved slot, a changed stock).
  */
 int main_rbswap_base_assert(unsigned int i);
+/* The transform of every copy from now on: swap rows 0/2, then scale rows 0/2 by Q12 gains. A
+   change makes the next assert rebuild the copies (put back the stock word, refill, store). */
+void main_rbswap_base_set_xform(bool swap, int32_t gain_r, int32_t gain_b);
 /* Puts the stock object back into the recorded slot and into the slot the lookup gives now, where
    either holds the copy; false if one holds neither the copy nor the stock. */
 bool main_rbswap_base_restore(unsigned int i);

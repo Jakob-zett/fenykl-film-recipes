@@ -9,6 +9,7 @@
  */
 #include "main.h"
 #include "main_rbswap.h"
+#include "main_look.h"
 
 #define MAIN_RBSWAP_WB_CMX_FIRST (1000u / MAIN_TICK_MS)
 #define MAIN_RBSWAP_WB_CMX_EVERY (10000u / MAIN_TICK_MS)
@@ -201,7 +202,11 @@ void main_rbswap_start(void)
 void main_rbswap_tick(void)
 {
 	struct main_rbswap_wb_state *st = &main_rbswap_wb_st;
-	bool want = *(volatile int32_t *)&main_rbswap_on != 0;	/* set by other tasks */
+	bool swap = *(volatile int32_t *)&main_rbswap_on != 0;	/* set by other tasks */
+	int32_t gr = main_look_wb_gain_r(), gb = main_look_wb_gain_b();
+	bool want = swap || gr != 4096 || gb != 4096;		/* R/B swap or a recipe's WB */
+
+	main_rbswap_base_set_xform(swap, gr, gb);
 
 	if (!st->started)
 		return;
