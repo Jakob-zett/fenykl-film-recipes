@@ -19,8 +19,8 @@
  *     which returns as the selector does for a mode without fixed chroma (0x604BA604): the
  *     configuration keeps Cb/Cr instead of the neutral YC word 0x00808001.
  *  2. Grain mixer: selector-1 row 0x605F9D28 (stock 0x604ACC95, only Grainy Film I/II at stage
- *     0x100) -> the mixer stub: the image keeps Cb/Cr (source-0 gains 1024, stock 0), the grain
- *     texture's Y gain is main_grain_gain (stock 1024).
+ *     0x100) -> the mixer stub: the image keeps Cb/Cr (source-0 gains 1024, stock 0); the words
+ *     +108/+112/+152 come from the selected level (grain_levels, stock 0x2A0000/1024/1024).
  *  3. Colour: two new rows in the free slots of the descriptor key table 0x60601EC4 (open
  *     addressing, 64 rows of {key, target}; the probe stops at key 0): 0x60602014 = {0x01010068,
  *     0x604B915A} and 0x6060204C = {0x01020068, 0x604B915A}. Grainy Film I/II then find Muted's
@@ -46,18 +46,36 @@ FENYKL_LOG_MODULE(main_grain_log, "grain", FENYKL_LOG_INFO);
 
 #define GRAIN_PERIOD (500u / MAIN_TICK_MS)	/* ticks between checks */
 
-/* Y gain of the grain texture (stock Grainy Film 1024; added as texture * gain / 1024). Starting
-   values, to be matched to Fuji's Weak/Strong on the camera. */
-#ifndef GRAIN_WEAK
-#define GRAIN_WEAK 256u
-#define GRAIN_STRONG 512u
-#endif
+/* The three mixer words the stub takes from the plugin (stock Grainy Film values in GRAIN_STOCK):
+   +108 the grain source's shift/mode word, +112 its Y gain, +152 the output-section word.
+   Camera run 2026-11-24: +112 = 256 (Weak) and 512 (Strong) gave the same grain pixel for pixel
+   (olympus-e120-lab e120_lab/CAMERA-RUN-3.md), so which word sets the visible grain strength is
+   open. The T levels each change one word from stock for one camera run; Weak/Strong stay as they
+   were until that run says which word to use. */
+struct grain_level {
+	uint32_t mode1, gain, coef;
+};
 
-static const char *const grain_names[] = { "Off", "Weak", "Strong" };
-static const uint32_t grain_gains[] = { 0u, GRAIN_WEAK, GRAIN_STRONG };
+#define GRAIN_MODE1_STOCK 0x002A0000u
+#define GRAIN_STOCK { GRAIN_MODE1_STOCK, 1024u, 1024u }
+
+static const char *const grain_names[] = {
+	"Off", "Weak", "Strong", "T1-g0", "T2-g2048", "T3-c512", "T4-c0", "T5-c2048", "T6-m0",
+};
+static const struct grain_level grain_levels[] = {
+	GRAIN_STOCK,					/* Off: not applied */
+	{ GRAIN_MODE1_STOCK, 256u, 1024u },		/* Weak */
+	{ GRAIN_MODE1_STOCK, 512u, 1024u },		/* Strong */
+	{ GRAIN_MODE1_STOCK, 0u, 1024u },		/* T1: source-1 Y gain 0 */
+	{ GRAIN_MODE1_STOCK, 2048u, 1024u },		/* T2: source-1 Y gain 2048 */
+	{ GRAIN_MODE1_STOCK, 1024u, 512u },		/* T3: +152 = 512 */
+	{ GRAIN_MODE1_STOCK, 1024u, 0u },		/* T4: +152 = 0 */
+	{ GRAIN_MODE1_STOCK, 1024u, 2048u },		/* T5: +152 = 2048 */
+	{ 0u, 256u, 1024u },				/* T6: +108 = 0 (no source-1 shifts), Y gain 256 */
+};
 _Static_assert(sizeof(grain_names) / sizeof(grain_names[0]) ==
-	       sizeof(grain_gains) / sizeof(grain_gains[0]), "one gain per name");
-#define GRAIN_LEVELS (sizeof(grain_gains) / sizeof(grain_gains[0]))
+	       sizeof(grain_levels) / sizeof(grain_levels[0]), "one level per name");
+#define GRAIN_LEVELS (sizeof(grain_levels) / sizeof(grain_levels[0]))
 
 static void main_grain_apply(const struct fenykl_cfg_opt *o, int32_t old);
 
@@ -73,7 +91,9 @@ extern void main_grain_chroma_stub(void);
 extern void main_grain_mixer_stub(void);
 
 /* Read by the stubs on any core: written before any entry points at a stub. */
+uint32_t main_grain_mode1 = GRAIN_MODE1_STOCK;
 uint32_t main_grain_gain = 1024u;
+uint32_t main_grain_coef = 1024u;
 uint32_t main_grain_chroma_base;
 uint32_t main_grain_mixer_base;
 
@@ -373,18 +393,27 @@ static void grain_words_off(void)
 
 /* --- option ---------------------------------------------------------------------------------- */
 
-static void grain_set_gain(uint32_t gain)
+/* The mixer stub runs on CPU0 like this task (stills), so with interrupts masked it sees all three
+   words of one level. */
+static void grain_set_level(const struct grain_level *l)
 {
-	if (main_grain_gain == gain)
+	uint32_t psw;
+
+	if (main_grain_mode1 == l->mode1 && main_grain_gain == l->gain && main_grain_coef == l->coef)
 		return;
-	main_grain_gain = gain;
+	psw = fenykl_irq_save();
+	main_grain_mode1 = l->mode1;
+	main_grain_gain = l->gain;
+	main_grain_coef = l->coef;
+	fenykl_irq_restore(psw);
 	fenykl_dcache_flush();
+	fenykl_log_info(&main_grain_log, "mixer: +108 %08x +112 %u +152 %u", l->mode1, l->gain, l->coef);
 }
 
 static void grain_assert(int sel)
 {
 	if (sel > 0) {
-		grain_set_gain(grain_gains[sel]);
+		grain_set_level(&grain_levels[sel]);
 		grain_tone_on();
 		grain_rows_on();
 		grain_words_on();
@@ -490,11 +519,15 @@ void main_grain_set_level(unsigned int level)
 
 void main_grain_status(void)
 {
-	fenykl_log_info(&main_grain_log, "grain %s: ready %d on %d gain %u", grain_names[main_grain_sel],
-			grain_st.ready, grain_st.on, main_grain_gain);
-	fenykl_log_info(&main_grain_log, "  words %d%d%d rows %d%d tones %d%d", grain_words[0].ours,
-			grain_words[1].ours, grain_words[2].ours, grain_rows[0].ours, grain_rows[1].ours,
-			grain_tones[0].ours, grain_tones[1].ours);
+	/* at most 4 arguments per log call */
+	fenykl_log_info(&main_grain_log, "grain %s: ready %d on %d", grain_names[main_grain_sel],
+			grain_st.ready, grain_st.on);
+	fenykl_log_info(&main_grain_log, "  mixer +108 %08x +112 %u +152 %u", main_grain_mode1,
+			main_grain_gain, main_grain_coef);
+	fenykl_log_info(&main_grain_log, "  words %d%d%d", grain_words[0].ours, grain_words[1].ours,
+			grain_words[2].ours);
+	fenykl_log_info(&main_grain_log, "  rows %d%d tones %d%d",
+			grain_rows[0].ours, grain_rows[1].ours, grain_tones[0].ours, grain_tones[1].ours);
 	fenykl_log_info(&main_grain_log, "  tone writes %u restores %u refused %u", grain_st.tone_writes,
 			grain_st.restores, grain_st.refused);
 	grain_log_counts("chroma", &grain_chroma, grain_st.seen_chroma, true);

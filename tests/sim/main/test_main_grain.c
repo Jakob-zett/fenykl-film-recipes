@@ -146,12 +146,19 @@ static void sim_option(void)
 		for (const char *c = n; *c; c++)
 			CHECK(65, *c > ' ' && *c != '=' && *c < 127);
 	}
-	CHECK(66, grain_gains[0] == 0 && grain_gains[1] > 0 && grain_gains[2] > grain_gains[1] &&
-		  grain_gains[2] <= 1024u);
+	CHECK(66, grain_levels[1].gain > 0 && grain_levels[2].gain > grain_levels[1].gain &&
+		  grain_levels[2].gain <= 1024u);
+	for (unsigned int i = 0; i < GRAIN_LEVELS; i++) {
+		const struct grain_level *l = &grain_levels[i];
+
+		/* each level: stock but for at most one word (T6 also sets the Y gain) */
+		CHECK(67, (l->mode1 == GRAIN_MODE1_STOCK || l->mode1 == 0) && l->gain <= 2048u &&
+			  l->coef <= 2048u);
+	}
 }
 
 /* The mixer stub's block: context +8 holds (block - 6056). */
-static uint32_t sim_block[32];
+static uint32_t sim_block[44];
 static uint32_t sim_context[4];
 
 static void sim_stubs(void)
@@ -164,20 +171,26 @@ static void sim_stubs(void)
 		 sim_a3 == 0x44444444u);
 	CHECK(3, cc[0] == 1 && cc[1] == 0 && cc[2] == 0 && cm[0] == 0);
 
-	for (unsigned int i = 0; i < 32; i++)
+	for (unsigned int i = 0; i < 44; i++)
 		sim_block[i] = 0xA5A5A5A5u;
 	sim_context[2] = (uint32_t)sim_block - 6056u;
+	main_grain_mode1 = 0x00150000u;
 	main_grain_gain = 300;
+	main_grain_coef = 700;
 	sim_enter_mixer((uint32_t)sim_context);
 	CHECK(4, sim_helper_hits == 1 && sim_helper_a0 == (uint32_t)sim_block && sim_block[14] == 0x00FF8000u);
-	CHECK(5, sim_block[1] == 0x0EEE2001u && sim_block[16] == 0x002A0000u && sim_block[27] == 0x002A0000u);
+	CHECK(5, sim_block[1] == 0x0EEE2001u && sim_block[16] == 0x002A0000u && sim_block[27] == 0x00150000u);
 	CHECK(6, sim_block[17] == 0x04000400u && sim_block[18] == 1024u);	/* source 0: Y, Cb | Cr */
 	CHECK(7, sim_block[28] == 300u && sim_block[29] == 0u);		/* source 1: Y gain, Cr 0 */
-	CHECK(8, sim_block[0] == 0xA5A5A5A5u && sim_block[19] == 0xA5A5A5A5u && sim_block[30] == 0xA5A5A5A5u);
+	CHECK(8, sim_block[0] == 0xA5A5A5A5u && sim_block[19] == 0xA5A5A5A5u && sim_block[30] == 0xA5A5A5A5u &&
+		 sim_block[37] == 0xA5A5A5A5u && sim_block[39] == 0xA5A5A5A5u && sim_block[43] == 0xA5A5A5A5u);
+	CHECK(43, sim_block[38] == 700u);				/* +152 */
 	CHECK(9, sim_d0 == 0 && sim_d1 == 0 && sim_d2 == 0x11111111u && sim_d3 == 0x33333333u &&
 		 sim_a2 == 0x22222222u && sim_a3 == 0x44444444u && sim_sp_in == sim_sp_out);
 	CHECK(10, cm[0] == 1 && cm[1] == 0 && cc[0] == 1);
+	main_grain_mode1 = GRAIN_MODE1_STOCK;
 	main_grain_gain = 1024;
+	main_grain_coef = 1024;
 }
 
 void plugin_main(uint32_t load_base, uint32_t image_size)
@@ -212,8 +225,9 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 		  fenykl_rd32(grain_rows[1].row + 4u) == GRAIN_MUTED_CODE);
 	CHECK(42, grain_words[0].ours && grain_rows[0].ours && grain_tones[0].ours);
 	CHECK(38, grain_st.on);
-	CHECK(39, main_grain_gain == GRAIN_WEAK);
-	CHECK(35, sim_all_on(0) && grain_st.on && main_grain_gain == GRAIN_WEAK);
+	CHECK(39, main_grain_gain == grain_levels[1].gain && main_grain_coef == 1024u &&
+		  main_grain_mode1 == GRAIN_MODE1_STOCK);
+	CHECK(35, sim_all_on(0) && grain_st.on);
 	CHECK(15, grain_st.tone_writes == 1 && sim_masked >= 7 && sim_flushes > 0);
 
 	/* kept: no new writes */
@@ -223,7 +237,18 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	/* Strong: only the gain */
 	main_grain_sel = 2;
 	sim_run(GRAIN_PERIOD);
-	CHECK(17, sim_all_on(0) && main_grain_gain == GRAIN_STRONG && grain_st.tone_writes == 1);
+	CHECK(17, sim_all_on(0) && main_grain_gain == grain_levels[2].gain && grain_st.tone_writes == 1);
+
+	/* a test level: its three words, nothing else changes */
+	main_grain_sel = 6;
+	sim_run(GRAIN_PERIOD);
+	CHECK(44, sim_all_on(0) && main_grain_gain == 1024u && main_grain_coef == 0u &&
+		  main_grain_mode1 == GRAIN_MODE1_STOCK && grain_st.tone_writes == 1);
+	main_grain_sel = 8;
+	sim_run(GRAIN_PERIOD);
+	CHECK(45, main_grain_mode1 == 0u && main_grain_gain == 256u && main_grain_coef == 1024u);
+	main_grain_sel = 2;
+	sim_run(GRAIN_PERIOD);
 
 	/* a new Muted curve (main_look.c wrote a recipe's tone): copied again */
 	for (unsigned int i = 0; i < 256; i++)

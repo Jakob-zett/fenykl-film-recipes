@@ -13,15 +13,19 @@
  *
  *   mixer stub:  grain mixer selector-1 row (0x605F9D28, stock 0x604ACC95, entered by jmp (a0) from
  *                the mixer builder 0x604ACC37). Does what the stock target does (block a2 = context
- *                +8 + 6056, helper 0x604AC945, then the common tail at 0x604AD1AD) with three words
- *                changed: source 0 (the image) keeps Cb and Cr (gains 1024, stock 0), source 1 (the
- *                grain texture) gets the Y gain main_grain_gain (stock 1024 = d3) and stays without
- *                Cb/Cr. On entry d3 = 1024 (0x604ACC56), a3 = the builder's context; the stub returns
- *                for the builder with its ret [d2,d3,a2,a3],20 and d0 = d1 = 0 as the stock tail does.
- *                Only MDR differs from stock (the return address of the helper call).
+ *                +8 + 6056, helper 0x604AC945, then the common tail at 0x604AD1AD) with these words
+ *                set: source 0 (the image) keeps Cb and Cr (gains 1024, stock 0); source 1 (the
+ *                grain texture) stays without Cb/Cr and takes its mode word +108, its Y gain +112 and
+ *                the output word +152 from main_grain_mode1/gain/coef (stock 0x2A0000/1024/1024).
+ *                Camera run 2026-11-24: +112 = 256 and 512 gave the same grain, pixel for pixel, so
+ *                the levels also try +152 and +108. On entry d3 = 1024 (0x604ACC56), a3 = the
+ *                builder's context; the stub returns for the builder with its ret [d2,d3,a2,a3],20
+ *                and d0 = d1 = 0 as the stock tail does. Only MDR differs from stock (the return
+ *                address of the helper call).
  *
  * The block words (olympus-e120-lab GRAIN-COLOR.md, PRESET-GRAIN-BIND.md): +4 mode, +64/+108 0x2A0000,
- * +68 source-0 Y | Cb << 16, +72 source-0 Cr, +112 source-1 Y | Cb << 16, +116 source-1 Cr.
+ * +68 source-0 Y | Cb << 16, +72 source-0 Cr, +112 source-1 Y | Cb << 16, +116 source-1 Cr,
+ * +140 output offsets 0/128/128, +148 1, +152 1024 (written by the helper; meaning unknown).
  */
 	.section .text.main_grain,"ax"
 
@@ -58,9 +62,12 @@ _main_grain_mixer_stub:
 	mov	0x04000400,d1
 	mov	d1,(68,a2)		/* source 0: Y 1024, Cb 1024 (stock d3: Cb 0) */
 	mov	d3,(72,a2)		/* source 0: Cr 1024 (stock 0) */
-	mov	d0,(108,a2)
+	mov	(_main_grain_mode1),d1
+	mov	d1,(108,a2)		/* source 1: shift/mode word main_grain_mode1 (stock d0 = 0x2A0000) */
 	mov	(_main_grain_gain),d1
 	mov	d1,(112,a2)		/* source 1: Y main_grain_gain (stock d3 = 1024), Cb 0 */
+	mov	(_main_grain_coef),d1
+	mov	d1,(152,a2)		/* output section: main_grain_coef (stock 1024, from the helper) */
 	clr	d1
 	mov	d1,(116,a2)		/* source 1: Cr 0 */
 	mov	d1,d0
