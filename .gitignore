@@ -12,3 +12,6 @@ out/
 # toolchain/build.sh installs here by default
 toolchain/install/*
 !toolchain/install/.gitkeep
+
+# generated locally from vendor firmware (olympus-e120-lab export_look_header.py)
+sdk/projects/main/look_recipes.h

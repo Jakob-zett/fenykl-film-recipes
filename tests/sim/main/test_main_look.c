@@ -56,6 +56,9 @@ static void sim_run(unsigned int ticks)
 }
 
 /* Copy (table t, copy k) equals the stock table with recipe r applied. */
+/* Copy (table t, copy k) holds recipe r: the stock bytes, for a recipe with coefficients the PEN-F
+   template over the first 3028 bytes with the recipe's H/S/L in every record, the stock bytes after
+   it. */
 static bool sim_copy_is(unsigned int t, unsigned int k, int r)
 {
 	const volatile uint8_t *c = look_copy(t, k);
@@ -63,29 +66,22 @@ static bool sim_copy_is(unsigned int t, unsigned int k, int r)
 
 	for (uint32_t i = 0; i < LOOK_TABLE_BYTES; i++) {
 		uint8_t want = sim_pat(look_tables[t].stock + i);
-		bool edited = false;
 
-		for (unsigned int e = 0; e < rc->n; e++) {
-			uint32_t at = rc->edits[e].record * LOOK_RECORD_BYTES + 12u + 2u * rc->edits[e].axis;
+		if (rc->coef && i < LOOK_TEMPLATE_BYTES) {
+			uint32_t rec = i / LOOK_RECORD_BYTES, off = i % LOOK_RECORD_BYTES;
 
-			if (i == at || i == at + 1) {
-				int32_t v = (int16_t)(sim_pat(look_tables[t].stock + at) |
-						      sim_pat(look_tables[t].stock + at + 1) << 8);
+			want = look_penf_template[i];
+			if (rec < LOOK_RECORDS && off >= 12u && off < 18u) {
+				uint16_t v = (uint16_t)rc->coef[rec][(off - 12u) / 2u];
 
-				v += rc->edits[e].delta;
-				v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
-				want = i == at ? (uint8_t)v : (uint8_t)((uint16_t)v >> 8);
-				edited = true;
+				want = (off & 1u) ? (uint8_t)(v >> 8) : (uint8_t)v;
 			}
 		}
-		(void)edited;
 		if (c[i] != want)
 			return false;
 	}
 	return true;
 }
-
-
 
 static uint32_t sim_word(unsigned int t)
 {
@@ -137,7 +133,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	CHECK(1, sim_word(0) == look_tables[0].stock && sim_word(1) == look_tables[1].stock);
 	CHECK(2, look_st.stores == 0 && sim_masked == 0);
 
-	/* Chrome0: both tables point at copy 0 = stock + recipe, under the mask, flushed */
+	/* recipe 1 (Test): both tables point at copy 0 = stock + recipe, under the mask, flushed */
 	main_look_sel = 1;
 	sim_run(LOOK_PERIOD);
 	CHECK(3, sim_word(0) == look_ptr(0, 0) && sim_word(1) == look_ptr(1, 0));
@@ -146,12 +142,13 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	CHECK(6, sim_stock_intact());
 	CHECK(7, sim_masked == 2 && sim_psw == 0x700 && sim_flushes >= 4);
 	CHECK(8, look_st.stores == 2);
+	CHECK(47, look_copy(0, 0)[3024] == 0xFF && look_copy(0, 0)[3025] == 0x0F);	/* all 12 records */
 
 	/* kept */
 	sim_run(5 * LOOK_PERIOD);
 	CHECK(9, look_st.stores == 2 && sim_word(0) == look_ptr(0, 0));
 
-	/* recipe 2 (CalR0): into copy 1, copy 0 untouched */
+	/* recipe 2: into copy 1, copy 0 untouched */
 	main_look_sel = 2;
 	sim_run(LOOK_PERIOD);
 	CHECK(10, sim_word(0) == look_ptr(0, 1) && sim_word(1) == look_ptr(1, 1));
@@ -159,7 +156,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	CHECK(31, sim_copy_is(0, 0, 1));
 	CHECK(32, sim_copy_is(1, 1, 2));
 
-	/* recipe 3 (CalR1) at once: copy 0 rests for LOOK_QUIET first, then takes it */
+	/* recipe 3 at once: copy 0 rests for LOOK_QUIET first, then takes it */
 	main_look_sel = 3;
 	sim_run(LOOK_PERIOD);
 	CHECK(12, sim_word(0) == look_ptr(0, 1) && sim_copy_is(0, 0, 1));

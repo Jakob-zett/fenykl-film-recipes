@@ -10,7 +10,9 @@
  *   twelve 28-byte records (H/S/L at +12/+14/+16) and ten LUT sources at table + 336..3088, so the
  *   copy holds all 3088 bytes. In the emulator a repointed word gives exactly the copy's H/S/L and
  *   relocated LUT pointers; the stock word gives the stock configuration back; other modes are
- *   untouched. Not yet shown on the camera: per-shot rebuild, pixel effect, live view.
+ *   untouched. On the camera (2026-11-22) the words, tables and checksums match and the stores
+ *   run; the colour configuration is cached per HSL generation, so a new recipe reaches photos
+ *   only after the firmware rebuilds its parameter block (e.g. a picture-mode change).
  *
  * A copy is filled only from a stock table that matches its checksum, only while no descriptor
  * word points at it, and is stored with one aligned 32-bit compare-and-store (interrupts masked).
@@ -28,8 +30,6 @@ FENYKL_LOG_MODULE(main_look_log, "look", FENYKL_LOG_INFO);
 #define LOOK_RECORD_BYTES 28u
 #define LOOK_PERIOD (500u / MAIN_TICK_MS)	/* ticks between checks */
 #define LOOK_QUIET (2000u / MAIN_TICK_MS)	/* ticks a released copy rests before a refill */
-
-enum { LOOK_H, LOOK_S, LOOK_L };
 
 struct look_table {
 	const char *name;
@@ -51,53 +51,41 @@ static const struct look_table look_tables[] = {
 
 #define LOOK_N (sizeof(look_tables) / sizeof(look_tables[0]))
 
-/* One edit: add delta to one axis of one record. */
-struct look_edit {
-	uint8_t record;
-	uint8_t axis;
-	int16_t delta;
-};
+/*
+ * A recipe is a complete 12-colour table: the PEN-F build 3101 COLOR table (same 3028-byte format
+ * and generic builder as the E-M10 II tables, all twelve records active by its trailer mask
+ * 0x0FFF, which the E-M10 II configuration carries at +0x5D0) with the recipe's own H/S/L
+ * coefficients in every record. The bytes after the 3028-byte table (the neighbour's start that the
+ * overlong LUT transfer reads) stay those of the stock E-M10 II image. look_recipes.h is generated
+ * by olympus-e120-lab export_look_header.py from the user's firmware and fitted recipes
+ * (fit_recipes.py: Olympus ColorCorrect responses against the official Fuji F-Log2 LUTs).
+ */
+#include "look_recipes.h"
+
+#define LOOK_TEMPLATE_BYTES 3028u
 
 struct look_recipe {
 	const char *name;
-	const struct look_edit *edits;
-	unsigned int n;
+	const int16_t (*coef)[3];	/* [12][H,S,L]; NULL = stock table */
 };
 
-/*
- * Only records 0, 1, 2, 6, 7, 8 and 9 act: the stock source mask 0x03C7 of this table enables just
- * these in Olympus' own colour-correction code (olympus-e120-lab WORKSPACE-PIXELS.md, run on exactly
- * this Muted table). Records 0/1 also lie in a neighbouring table's overlong LUT transfer, but that
- * transfer reads the stock table, never our copy, so editing them in the copy is harmless.
- *
- * Chrome0 is a mechanism test, not a tuned Classic Chrome: every active record loses 64 raw
- * saturation. CalRn adds +384 raw saturation to record n alone, to see on the camera which hues it
- * moves (record 1 acts on blue sky in an OM Workspace render).
- */
-#define LOOK_DESAT(r) { (r), LOOK_S, -64 }
-static const struct look_edit look_chrome0[] = {
-	LOOK_DESAT(0), LOOK_DESAT(1), LOOK_DESAT(2), LOOK_DESAT(6),
-	LOOK_DESAT(7), LOOK_DESAT(8), LOOK_DESAT(9),
+/* Mechanism test: every colour +300 raw saturation, unmistakable on the camera. */
+static const int16_t look_c_test[12][3] = {
+	{ 0, 300, 0 }, { 0, 300, 0 }, { 0, 300, 0 }, { 0, 300, 0 }, { 0, 300, 0 }, { 0, 300, 0 },
+	{ 0, 300, 0 }, { 0, 300, 0 }, { 0, 300, 0 }, { 0, 300, 0 }, { 0, 300, 0 }, { 0, 300, 0 },
 };
-#define LOOK_CAL(r) static const struct look_edit look_cal##r[] = { { (r), LOOK_S, 384 } }
-LOOK_CAL(0); LOOK_CAL(1); LOOK_CAL(2); LOOK_CAL(6); LOOK_CAL(7); LOOK_CAL(8); LOOK_CAL(9);
 
-#define LOOK_R(nm, e) { nm, e, sizeof(e) / sizeof(e[0]) }
 static const struct look_recipe look_recipes[] = {
-	{ "Stock", NULL, 0 },
-	LOOK_R("Chrome0", look_chrome0),
-	LOOK_R("CalR0", look_cal0), LOOK_R("CalR1", look_cal1), LOOK_R("CalR2", look_cal2),
-	LOOK_R("CalR6", look_cal6), LOOK_R("CalR7", look_cal7), LOOK_R("CalR8", look_cal8),
-	LOOK_R("CalR9", look_cal9),
+	{ "Stock", NULL },
+	{ "Test", look_c_test },
+	LOOK_FUJI_RECIPES
 };
 
 #define LOOK_RECIPES (sizeof(look_recipes) / sizeof(look_recipes[0]))
 
 /* One name per recipe and nothing else: FENYKL_CFG_ENUM counts the array (a NULL terminator
-   would become an empty 12th value that cfg rejects and the settings tab dereferences). */
-static const char *const look_names[] = {
-	"Stock", "Chrome0", "CalR0", "CalR1", "CalR2", "CalR6", "CalR7", "CalR8", "CalR9",
-};
+   would become an empty extra value that cfg rejects and the settings tab dereferences). */
+static const char *const look_names[] = { "Stock", "Test", LOOK_FUJI_NAMES };
 _Static_assert(sizeof(look_names) / sizeof(look_names[0]) == LOOK_RECIPES,
 	       "one look name per recipe");
 
@@ -141,11 +129,6 @@ static uint32_t look_fnv(const volatile uint8_t *p, uint32_t n)
 	return h;
 }
 
-static int16_t look_rd16(const volatile uint8_t *p)
-{
-	return (int16_t)(p[0] | p[1] << 8);
-}
-
 static void look_wr16(volatile uint8_t *p, int16_t v)
 {
 	p[0] = (uint8_t)v;
@@ -168,7 +151,8 @@ static bool look_cas(uint32_t word, uint32_t old, uint32_t new)
 	return same && fenykl_rd32(word) == new;
 }
 
-/* Fills copy k of table t with the stock table plus recipe r; false if the stock does not match. */
+/* Fills copy k of table t: the stock table (checked), then recipe r's template and coefficients;
+   false if the stock does not match. */
 static bool look_fill(unsigned int t, unsigned int k, int r)
 {
 	const struct look_table *tb = &look_tables[t];
@@ -180,16 +164,12 @@ static bool look_fill(unsigned int t, unsigned int k, int r)
 		return false;
 	for (uint32_t i = 0; i < LOOK_TABLE_BYTES; i++)
 		c[i] = stock[i];
-	for (unsigned int i = 0; i < rc->n; i++) {
-		const struct look_edit *e = &rc->edits[i];
-		volatile uint8_t *f = c + e->record * LOOK_RECORD_BYTES + 12u + 2u * e->axis;
-		int32_t v = look_rd16(f) + e->delta;
-
-		if (v > 32767)
-			v = 32767;
-		if (v < -32768)
-			v = -32768;
-		look_wr16(f, (int16_t)v);
+	if (rc->coef) {
+		for (uint32_t i = 0; i < LOOK_TEMPLATE_BYTES; i++)
+			c[i] = look_penf_template[i];
+		for (unsigned int rec = 0; rec < LOOK_RECORDS; rec++)
+			for (unsigned int ax = 0; ax < 3; ax++)
+				look_wr16(c + rec * LOOK_RECORD_BYTES + 12u + 2u * ax, rc->coef[rec][ax]);
 	}
 	look_st.recipe[t][k] = r;
 	return true;
