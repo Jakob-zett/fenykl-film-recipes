@@ -11,8 +11,8 @@
  *   copy holds all 3088 bytes. In the emulator a repointed word gives exactly the copy's H/S/L and
  *   relocated LUT pointers; the stock word gives the stock configuration back; other modes are
  *   untouched. On the camera (2026-11-22) the words, tables and checksums match and the stores
- *   run; the colour configuration is cached per HSL generation, so a new recipe reaches photos
- *   only after the firmware rebuilds its parameter block (e.g. a picture-mode change).
+ *   run. Every still capture builds a new job whose colour configuration reads the word afresh,
+ *   so a stored recipe reaches the next photo (olympus-e120-lab AUTO-UPDATE.md, main_refresh.c).
  *
  * A copy is filled only from a stock table that matches its checksum, only while no descriptor
  * word points at it, and is stored with one aligned 32-bit compare-and-store (interrupts masked).
@@ -21,6 +21,7 @@
  */
 #include "main.h"
 #include "main_look.h"
+#include "main_refresh.h"
 #include <fenykl.h>
 
 FENYKL_LOG_MODULE(main_look_log, "look", FENYKL_LOG_INFO);
@@ -339,6 +340,7 @@ static void main_look_apply(const struct fenykl_cfg_opt *o, int32_t old)
 	(void)o;
 	fenykl_log_info(&main_look_log, "Muted look %s (was %s)", look_names[main_look_sel],
 			look_names[old]);
+	main_look_refresh();
 }
 
 void main_look_start(void)
@@ -354,10 +356,26 @@ void main_look_start(void)
 	}
 }
 
+/* Words and tone curve hold recipe r (main_refresh.c asks after a refresh pass). */
+static bool look_in_place(int r)
+{
+	for (unsigned int t = 0; t < LOOK_N; t++) {
+		int k = look_st.active[t];
+		uint32_t now = fenykl_rd32(look_tables[t].word);
+
+		if (r == 0 ? now != look_tables[t].stock :
+		    k < 0 || look_st.recipe[t][k] != r || now != look_ptr(t, (unsigned int)k))
+			return false;
+	}
+	return !look_tone.ready || look_tone.refused || look_tone.now == look_recipes[r].tone;
+}
+
 void main_look_tick(void)
 {
+	bool due = main_refresh_due();
+
 	look_st.ticks++;
-	if (look_st.ticks % LOOK_PERIOD)
+	if (look_st.ticks % LOOK_PERIOD && !due)
 		return;
 	int r = main_look_sel;
 
@@ -366,11 +384,14 @@ void main_look_tick(void)
 	for (unsigned int t = 0; t < LOOK_N; t++)
 		look_assert(t, r);
 	look_tone_assert(look_recipes[r].tone);
+	if (due)
+		main_refresh_done(look_in_place(r));
 }
 
 void main_look_set_level(unsigned int level)
 {
 	fenykl_log_set_level(&main_look_log, level);
+	main_refresh_set_level(level);
 }
 
 void main_look_status(void)
@@ -379,4 +400,5 @@ void main_look_status(void)
 			look_st.active[0], look_st.active[1]);
 	fenykl_log_info(&main_look_log, "  stores %u restores %u refused %u", look_st.stores,
 			look_st.restores, look_st.refused);
+	main_refresh_status();
 }

@@ -15,6 +15,7 @@
 #define LOOK_FNV_SRGB 0xFB520E15u
 #define LOOK_FNV_ADOBE 0xD4F34CBDu
 #include "../../../sdk/projects/main/main_look.c"
+#include "../../../sdk/projects/main/main_refresh.c"
 
 #define CHECK(n, cond)					\
 	do {						\
