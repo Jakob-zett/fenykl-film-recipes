@@ -151,9 +151,8 @@ static void sim_option(void)
 	for (unsigned int i = 0; i < GRAIN_LEVELS; i++) {
 		const struct grain_level *l = &grain_levels[i];
 
-		/* each level: stock but for at most one word (T6 also sets the Y gain) */
-		CHECK(67, (l->mode1 == GRAIN_MODE1_STOCK || l->mode1 == 0) && l->gain <= 2048u &&
-			  l->coef <= 2048u);
+		/* each level: stock but for the Y gain, at most Grainy Film's */
+		CHECK(67, l->mode1 == GRAIN_MODE1_STOCK && l->gain <= 1024u && l->coef == 1024u);
 	}
 }
 
@@ -239,14 +238,11 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	sim_run(GRAIN_PERIOD);
 	CHECK(17, sim_all_on(0) && main_grain_gain == grain_levels[2].gain && grain_st.tone_writes == 1);
 
-	/* a test level: its three words, nothing else changes */
-	main_grain_sel = 6;
+	/* Heavy: Grainy Film's own gain, nothing else changes */
+	main_grain_sel = 3;
 	sim_run(GRAIN_PERIOD);
-	CHECK(44, sim_all_on(0) && main_grain_gain == 1024u && main_grain_coef == 0u &&
+	CHECK(44, sim_all_on(0) && main_grain_gain == 1024u && main_grain_coef == 1024u &&
 		  main_grain_mode1 == GRAIN_MODE1_STOCK && grain_st.tone_writes == 1);
-	main_grain_sel = 8;
-	sim_run(GRAIN_PERIOD);
-	CHECK(45, main_grain_mode1 == 0u && main_grain_gain == 256u && main_grain_coef == 1024u);
 	main_grain_sel = 2;
 	sim_run(GRAIN_PERIOD);
 
