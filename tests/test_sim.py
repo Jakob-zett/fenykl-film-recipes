@@ -30,6 +30,12 @@ firmware functions placed at their real firmware addresses. Every C test program
 - main_diag: the main plugin's E-M10 II grain diagnosis (sdk/projects/main/main_diag.c,
   main_diag_stub.S): the counting stubs reach the stock targets with registers and stack unchanged,
   the jump-table entries are repointed only from stock and put back.
+- main_grain: the main plugin's E-M10 II "Grain" option (sdk/projects/main/main_grain.c,
+  main_grain_stub.S) on fake firmware words and tables: the chroma stub reaches the null return with
+  registers and stack unchanged, the mixer stub writes the stock block but source-0 Cb/Cr and the
+  texture gain and returns for the builder, Weak/Strong change the three words, the two key rows and
+  both tone tables (Muted curve, copied again when it changes), Off puts all back, foreign values
+  are left alone, a failed firmware check makes the option inert.
 - afc_sm: the contrast client's attach/detach state machine (sdk/lib/afc_sm.c): boot delay, settle
   and cooldown, the stop on a gate, the callback's stop, a stop pending while live view is off, and
   every error path ending passive.
@@ -170,6 +176,20 @@ PROGRAMS = {
                    "dcache_flush_all"],
         "ldflags": ["-Wl,--section-start=.fw.diagchroma=0x604ba53d",
                     "-Wl,--section-start=.fw.diagmixer=0x604acc95"],
+        "target": EM10II,
+    },
+    "main_grain": {
+        "sources": [
+            SIM / "main" / "test_main_grain.c",
+            PROJECTS / "main" / "main_grain_stub.S",
+            SIM / "main" / "grain_fw.S",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore", "irq_lock", "irq_unlock",
+                   "dcache_flush_all"],
+        "ldflags": ["-Wl,--section-start=.fw.grainnull=0x604ba604",
+                    "-Wl,--section-start=.fw.grainhelper=0x604ac945"],
         "target": EM10II,
     },
     "afc_sm": {
