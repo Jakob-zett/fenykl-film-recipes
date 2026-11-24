@@ -52,7 +52,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	sim_enter_mixer();
 	CHECK(3, sim_hits == 3 && sim_regs_ok() && sim_a0 == 0x604ACC95u && cm[0] == 1 && cc[0] == 2);
 
-	/* option on (default): every word points at its stub */
+	/* option on: every word points at its stub */
 	main_diag_on = 1;
 	sim_run(DIAG_PERIOD);
 	CHECK(4, fenykl_rd32(0x60602554u) == (uint32_t)main_diag_chroma_stub &&

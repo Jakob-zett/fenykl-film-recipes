@@ -48,7 +48,7 @@ static struct diag_entry diag_entries[] = {
 
 static void main_diag_apply(const struct fenykl_cfg_opt *o, int32_t old);
 
-FENYKL_CFG_BOOL(main_diag_on, "main.diag.grain", "Grain diag", &main_grp_look, 1,
+FENYKL_CFG_BOOL(main_diag_on, "main.diag.grain", "Grain diag", &main_grp_look, 0,
 		.on_change = main_diag_apply);
 
 struct diag_state {
