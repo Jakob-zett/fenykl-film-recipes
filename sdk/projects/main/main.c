@@ -42,6 +42,9 @@ static const struct main_feat *const main_feats[] = {
 #if FENYKL_HAS_PRECAP
 	&feat_precap,
 #endif
+#if MAIN_FN
+	&feat_look,
+#endif
 	NULL,
 };
 

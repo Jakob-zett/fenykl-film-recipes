@@ -1,0 +1,163 @@
+/*
+ * main: the "Next look" action of the Button Function entry (main_fn.c) and its HUD element. A
+ * press in live view sets the option "Muted look" (main_look.c) to the next recipe, through
+ * fenykl_cfg_set like the settings tab, so the menu, the log and the saved file follow; "Test" is
+ * skipped. The element shows the new look's name for ACT_LOOK_SHOW_MS in the middle of the live
+ * view, then hides. Each press is done at once (start() returns non-zero: never busy), so presses
+ * in a row step through the looks.
+ *
+ * The recipe reaches photos once the camera rebuilds its colour configuration: today after a
+ * picture mode change (olympus-e120-lab e120_lab/RECIPES.md), or by the "Auto update" option once
+ * that exists.
+ */
+#include "main.h"
+#include "main_layout.h"
+#include "main_look.h"
+#include <body.h>
+#include <fenykl.h>
+
+#define ACT_LOOK_SHOW_MS 2000u
+#define ACT_LOOK_SKIP 1		/* "Test": the diagnostic recipe, not a look */
+
+extern const struct fenykl_cfg_opt fenykl_cfg_main_look_sel;
+
+FENYKL_LOG_MODULE(act_look_log, "lookfn", FENYKL_LOG_INFO);
+
+struct act_look_state {
+	struct fenykl_hud_elem elem;
+	uint32_t hide_tick;	/* tick count at which to hide; 0 = hidden */
+	uint32_t ticks;
+	uint32_t presses, refused;
+	bool started;
+};
+
+static struct act_look_state act_look_st = {
+	.elem = {
+		.x = MAIN_LAYOUT_LOOK_X,
+		.y = MAIN_LAYOUT_LOOK_Y,
+		.w = MAIN_LAYOUT_LOOK_W,
+		.h = FENYKL_HUD_LINE_H,
+		.bg = FENYKL_HUD_TRANSLUCENT,
+		.align = FENYKL_HUD_CENTER,
+		.style = FENYKL_HUD_PLAIN,
+		.ink = FENYKL_HUD_WHITE,
+	},
+};
+
+/* The next recipe after cur, wrapping, skipping ACT_LOOK_SKIP; max is the option's last index. */
+int act_look_next(int cur, int max)
+{
+	int n = cur;
+
+	if (max < 1)
+		return 0;
+	do
+		n = n >= max || n < 0 ? 0 : n + 1;
+	while (n == ACT_LOOK_SKIP && max > ACT_LOOK_SKIP);
+	return n;
+}
+
+static bool act_look_claim(void)
+{
+	return fenykl_gui_live_view();
+}
+
+static void act_look_show(const char *name)
+{
+	struct act_look_state *st = &act_look_st;
+	char text[FENYKL_HUD_TEXT_MAX + 1];
+	unsigned int i;
+	int r;
+
+	if (!st->started)
+		return;
+	for (i = 0; i < FENYKL_HUD_TEXT_MAX && name[i]; i++)
+		text[i] = name[i];
+	text[i] = 0;
+	r = fenykl_hud_text(&st->elem, text);
+	if (r) {
+		if (st->refused++ == 0)
+			fenykl_log_warn(&act_look_log, "name not drawn: %d", r);
+		return;
+	}
+	st->hide_tick = st->ticks + ACT_LOOK_SHOW_MS / MAIN_TICK_MS;
+	if (!st->hide_tick)
+		st->hide_tick = 1;
+}
+
+static int act_look_start(uint32_t press_us)
+{
+	const struct fenykl_cfg_opt *o = &fenykl_cfg_main_look_sel;
+	int next = act_look_next(main_look_sel, o->max);
+	int r;
+
+	(void)press_us;
+	r = fenykl_cfg_set(o, next);
+	act_look_st.presses++;
+	fenykl_log_info(&act_look_log, "look -> %s: %d", o->names[main_look_sel], r);
+	act_look_show(o->names[main_look_sel]);
+	return 1;	/* done: not busy */
+}
+
+static bool act_look_step(void)
+{
+	return false;
+}
+
+static void act_look_status(void)
+{
+	fenykl_log_info(&act_look_log, "next look: presses %u refused %u", act_look_st.presses,
+			act_look_st.refused);
+}
+
+const struct main_fn_act act_look = {
+	.name = "Next look",
+	.help = "(Fenykl) Next Muted look recipe",
+	.log = &act_look_log,
+	.claim = act_look_claim,
+	.start = act_look_start,
+	.step = act_look_step,
+	.status = act_look_status,
+};
+
+/* --- the name element, a HUD feature ---------------------------------------------------------- */
+
+static int feat_look_start(void)
+{
+	int r = fenykl_hud_add(&act_look_st.elem);
+
+	act_look_st.started = r == 0;
+	return r;
+}
+
+static void feat_look_tick(void)
+{
+	struct act_look_state *st = &act_look_st;
+
+	st->ticks++;
+	if (st->hide_tick && (int32_t)(st->ticks - st->hide_tick) >= 0) {
+		fenykl_hud_hide(&st->elem);
+		st->hide_tick = 0;
+	}
+}
+
+static void feat_look_stop(void)
+{
+	if (act_look_st.hide_tick)
+		fenykl_hud_hide(&act_look_st.elem);
+	act_look_st.hide_tick = 0;
+}
+
+static void feat_look_status(void)
+{
+}
+
+const struct main_feat feat_look = {
+	.name = "look",
+	.log = &act_look_log,
+	.period = 1,
+	.start = feat_look_start,
+	.tick = feat_look_tick,
+	.stop = feat_look_stop,
+	.status = feat_look_status,
+};

@@ -4,7 +4,7 @@ targets = ["em10ii"]
 
 # The Button Function entry (the screenshot in the stock function pickers).
 [capabilities.fnfunc]
-sources = ["main_fn.c"]
+sources = ["main_fn.c", "act_look.c"]
 
 # Features built only for targets with the body capability they read (include/body.h).
 [capabilities.lens]

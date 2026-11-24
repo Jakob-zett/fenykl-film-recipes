@@ -1,8 +1,11 @@
 /*
- * main: the Button Function entry (sdk/docs/fnfunc.md). The action (act_shot) appears as
- * "Screenshot" (help "(Fenykl) ...") in the stock function pickers of Fn1, Fn2, Fn3, REC and L-Fn; a press of a
- * button holding it runs the action in the plugin task. The press still reaches the firmware,
- * which treats the entry like Off. Presses while the action is busy are ignored and logged.
+ * main: the Button Function entry (sdk/docs/fnfunc.md). The action, chosen by the option "Fn
+ * button" (Look group) when the entry is installed at boot: "Next look" (act_look.c, default) or
+ * "Screenshot" (act_shot.c), appears under its name (help "(Fenykl) ...") in the stock function
+ * pickers of Fn1, Fn2, Fn3, REC and L-Fn; a press of a button holding it runs the action in the
+ * plugin task. The press still reaches the firmware, which treats the entry like Off. Presses
+ * while the action is busy are ignored and logged. There is one entry per boot (one ghost
+ * function ID), so a change of "Fn button" applies after the next power-on.
  */
 #include "main.h"
 #include <event.h>
@@ -11,9 +14,22 @@
 #define MAIN_FN_STOCK_TRIES 5u
 #define MAIN_FN_STOCK_TICKS (1000u / MAIN_TICK_MS)	/* between two tries after ESTOCK */
 
-/* The entry's one action; a body without it gets no entry (MAIN_FN). */
+/* The entry's one action, chosen at install; a body without it gets no entry (MAIN_FN). */
 #if MAIN_FN
-static const struct main_fn_act *const main_fn_act = &act_shot;
+static const char *const main_fn_names[] = { "NextLook", "Screenshot" };
+static const struct main_fn_act *const main_fn_acts[] = { &act_look, &act_shot };
+_Static_assert(sizeof(main_fn_names) / sizeof(main_fn_names[0]) ==
+	       sizeof(main_fn_acts) / sizeof(main_fn_acts[0]), "one action per name");
+
+/* main_look.c */
+extern const struct fenykl_cfg_group main_grp_look;
+
+static void main_fn_choice(const struct fenykl_cfg_opt *o, int32_t old);
+
+FENYKL_CFG_ENUM(main_fn_sel, "main.fn.action", "Fn button", &main_grp_look, 0, main_fn_names,
+		.on_change = main_fn_choice);
+
+static const struct main_fn_act *main_fn_act = &act_look;
 
 struct main_fn_state {
 	volatile uint32_t req;		/* presses, written by the press callback */
@@ -53,11 +69,20 @@ static void main_fn_press(enum fenykl_fnfunc_button b, void *arg)
 
 static struct fenykl_fnfunc main_fn_func = { .press = main_fn_press };
 
+static void main_fn_choice(const struct fenykl_cfg_opt *o, int32_t old)
+{
+	(void)o;
+	fenykl_log_info(&main_fn_log, "Fn button %s (was %s): after the next power-on",
+			main_fn_names[main_fn_sel], main_fn_names[old]);
+}
+
 static void main_fn_install(void)
 {
 	struct main_fn_state *st = &main_fn_st;
 	int r;
 
+	if (main_fn_sel >= 0 && (unsigned int)main_fn_sel < sizeof(main_fn_acts) / sizeof(main_fn_acts[0]))
+		main_fn_act = main_fn_acts[main_fn_sel];
 	main_fn_func.name = main_fn_act->name;
 	main_fn_func.help = main_fn_act->help;
 	if (st->wait) {

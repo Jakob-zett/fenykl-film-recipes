@@ -27,6 +27,8 @@ firmware functions placed at their real firmware addresses. Every C test program
 - main_look: the main plugin's E-M10 II "Muted look" (sdk/projects/main/main_look.c) on fake Muted
   descriptor words and tables: stores, kept, recipe change into the other copy, the quiet time, the
   restore, checksum and foreign-word refusals, a word put back by the firmware.
+- act_look: the main plugin's "Next look" Button Function action (sdk/projects/main/act_look.c):
+  step order (wrap, "Test" skipped), presses set the option and are never busy.
 - main_diag: the main plugin's E-M10 II grain diagnosis (sdk/projects/main/main_diag.c,
   main_diag_stub.S): the counting stubs reach the stock targets with registers and stack unchanged,
   the jump-table entries are repointed only from stock and put back.
@@ -157,6 +159,16 @@ PROGRAMS = {
         "sources": [
             SIM / "main" / "test_main_look.c",
             SIM / "main" / "look_fw.S",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore", "irq_lock", "irq_unlock",
+                   "dcache_flush_all"],
+        "target": EM10II,
+    },
+    "act_look": {
+        "sources": [
+            SIM / "main" / "test_act_look.c",
             SIM / "hooks_em10ii" / "sim_start.S",
         ],
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],

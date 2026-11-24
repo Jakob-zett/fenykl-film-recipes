@@ -52,6 +52,10 @@ struct main_fn_act {
 };
 
 extern const struct main_fn_act act_shot;
+extern const struct main_fn_act act_look;
+extern const struct main_feat feat_look;
+/* act_look.c: the recipe after cur (wrapping, "Test" skipped), for the tests */
+int act_look_next(int cur, int max);
 
 /* main_fn.c, plugin task; no Button Function entry without the fnfunc and shot capabilities */
 #define MAIN_FN (FENYKL_HAS_FNFUNC && FENYKL_HAS_SHOT)
