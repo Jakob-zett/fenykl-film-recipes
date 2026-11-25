@@ -32,10 +32,11 @@
 #define MAIN_LAYOUT_DOF_Y 307		/* to 371 */
 #define MAIN_LAYOUT_DOF_H MAIN_LAYOUT_LINES_H(3)
 
-/* "Next look" (act_look.c): the new look's name for 2 s, one plain line on a translucent box,
-   centred in the upper third, clear of the left column and the stock items at the top. */
+/* "Next look" / "Recipe name" (act_look.c): the look's or film recipe's name, one plain line on a
+   translucent box, centred near the top of the image, below the stock items' top row (y < 40) and
+   clear of the left column. Not yet seen on the camera. */
 #define MAIN_LAYOUT_LOOK_X 200
-#define MAIN_LAYOUT_LOOK_Y 120
+#define MAIN_LAYOUT_LOOK_Y 56
 #define MAIN_LAYOUT_LOOK_W 240
 
 /* Battery percentage: one LV line in the free top-left corner, left of the Wi-Fi button. */

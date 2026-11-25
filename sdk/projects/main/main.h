@@ -58,6 +58,8 @@ extern const struct main_feat feat_look;
 int act_look_next(int cur, int max);
 /* act_look.c: shows name in the look name box for 2 s (plugin task), also for act_recipe.c */
 void act_look_show(const char *name);
+/* act_look.c: the matching film recipe's name, else the look's */
+const char *act_look_current(void);
 
 /* act_recipe.c: "Next recipe", one film recipe = five Look-group options, by names-array index */
 struct act_recipe {

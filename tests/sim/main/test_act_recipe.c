@@ -28,6 +28,7 @@ int sim_cfg_set(const struct fenykl_cfg_opt *o, int32_t v)
 }
 
 FENYKL_CFG_GROUP(main_grp_look, "Look", 2);
+FENYKL_CFG_GROUP(main_grp_hud, "HUD", 1);
 /* not const: check 30 moves a name */
 static const char *sim_look_names[] = {
 	"Stock", "Test", "ClassicChrome", "ClassicNeg", "Provia", "Astia", "Velvia", "ProNegStd",
@@ -126,6 +127,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 		CHECK(13, act_recipe.start(0) != 0);
 		CHECK(14, sim_holds(&act_recipes[want]) && sim_sets == 5);
 		CHECK(15, act_recipe_find() == (int)want && act_recipe_st.last == (int)want);
+		CHECK(24, act_look_current() == act_recipes[want].name);	/* the recipe's name */
 	}
 	CHECK(16, act_recipe_st.presses == act_recipe_count && act_recipe_st.failed == 0);
 	CHECK(17, act_look_st.hide_tick == 0 && !act_recipe.step());

@@ -8,6 +8,11 @@
  *
  * "Next recipe" (act_recipe.c) shows its names in the same element (act_look_show).
  *
+ * The option "Recipe name" (HUD group) also shows what is set without a press: the film recipe's
+ * name when the five Look options match one (act_recipe_find), else the look's. Brief: for
+ * ACT_LOOK_SHOW_MS whenever the live view starts (power-on, back from menu or playback) and whenever
+ * the name changes; Always: for as long as the live view runs; Off: only after a press.
+ *
  * The recipe reaches photos once the camera rebuilds its colour configuration: today after a
  * picture mode change (olympus-e120-lab e120_lab/RECIPES.md), or by the "Auto update" option once
  * that exists.
@@ -18,10 +23,16 @@
 #include <body.h>
 #include <fenykl.h>
 
-#define ACT_LOOK_SHOW_MS 2000u
+#define ACT_LOOK_SHOW_MS 2500u
 #define ACT_LOOK_SKIP 1		/* "Test": the diagnostic recipe, not a look */
 
 extern const struct fenykl_cfg_opt fenykl_cfg_main_look_sel;
+
+enum { ACT_NAME_BRIEF, ACT_NAME_ALWAYS, ACT_NAME_OFF };
+static const char *const act_name_modes[] = { "Brief", "Always", "Off" };
+
+FENYKL_CFG_ENUM(act_look_name_mode, "main.look.name", "Recipe name", &main_grp_hud, ACT_NAME_BRIEF,
+		act_name_modes);
 
 FENYKL_LOG_MODULE(act_look_log, "lookfn", FENYKL_LOG_INFO);
 
@@ -30,7 +41,9 @@ struct act_look_state {
 	uint32_t hide_tick;	/* tick count at which to hide; 0 = hidden */
 	uint32_t ticks;
 	uint32_t presses, refused;
-	bool started;
+	const char *drawn;	/* the name last drawn, NULL while hidden */
+	const char *last;	/* what was set at the last live-view tick */
+	bool started, lv;
 };
 
 static struct act_look_state act_look_st = {
@@ -64,8 +77,21 @@ static bool act_look_claim(void)
 	return fenykl_gui_live_view();
 }
 
-/* Shows name (at most FENYKL_HUD_TEXT_MAX characters drawn) for ACT_LOOK_SHOW_MS; plugin task.
-   Shared with "Next recipe" (act_recipe.c). */
+/* What is set now: the matching film recipe's name, else the look's. */
+const char *act_look_current(void)
+{
+	int r = act_recipe_find();
+	int s = main_look_sel;
+
+	if (r >= 0)
+		return act_recipes[r].name;
+	if (s < 0 || s > fenykl_cfg_main_look_sel.max)
+		s = 0;
+	return fenykl_cfg_main_look_sel.names[s];
+}
+
+/* Shows name (at most FENYKL_HUD_TEXT_MAX characters drawn): for ACT_LOOK_SHOW_MS, or until the live
+   view ends with "Recipe name" Always; plugin task. Shared with "Next recipe" (act_recipe.c). */
 void act_look_show(const char *name)
 {
 	struct act_look_state *st = &act_look_st;
@@ -84,9 +110,24 @@ void act_look_show(const char *name)
 			fenykl_log_warn(&act_look_log, "name not drawn: %d", r);
 		return;
 	}
+	st->drawn = name;
+	if (act_look_name_mode == ACT_NAME_ALWAYS) {
+		st->hide_tick = 0;
+		return;
+	}
 	st->hide_tick = st->ticks + ACT_LOOK_SHOW_MS / MAIN_TICK_MS;
 	if (!st->hide_tick)
 		st->hide_tick = 1;
+}
+
+static void act_look_hide(void)
+{
+	struct act_look_state *st = &act_look_st;
+
+	if (st->drawn)
+		fenykl_hud_hide(&st->elem);
+	st->drawn = NULL;
+	st->hide_tick = 0;
 }
 
 static int act_look_start(uint32_t press_us)
@@ -137,19 +178,36 @@ static int feat_look_start(void)
 static void feat_look_tick(void)
 {
 	struct act_look_state *st = &act_look_st;
+	bool lv = fenykl_gui_live_view(), entered = lv && !st->lv;
+	const char *now;
 
 	st->ticks++;
-	if (st->hide_tick && (int32_t)(st->ticks - st->hide_tick) >= 0) {
-		fenykl_hud_hide(&st->elem);
-		st->hide_tick = 0;
+	st->lv = lv;
+	if (st->hide_tick && (int32_t)(st->ticks - st->hide_tick) >= 0)
+		act_look_hide();
+	if (!lv)
+		return;
+	now = act_look_current();
+	switch (act_look_name_mode) {
+	case ACT_NAME_ALWAYS:
+		if (now != st->drawn || st->hide_tick)
+			act_look_show(now);
+		break;
+	case ACT_NAME_BRIEF:
+		if (entered || (st->drawn && now != st->drawn) || (!st->drawn && now != st->last))
+			act_look_show(now);
+		break;
+	default:	/* Off: a name left from Always goes; one shown after a press keeps its time */
+		if (st->drawn && !st->hide_tick)
+			act_look_hide();
+		break;
 	}
+	st->last = now;
 }
 
 static void feat_look_stop(void)
 {
-	if (act_look_st.hide_tick)
-		fenykl_hud_hide(&act_look_st.elem);
-	act_look_st.hide_tick = 0;
+	act_look_hide();
 }
 
 static void feat_look_status(void)

@@ -23,6 +23,14 @@ int sim_cfg_set(const struct fenykl_cfg_opt *o, int32_t v)
 }
 
 FENYKL_CFG_GROUP(main_grp_look, "Look", 2);
+FENYKL_CFG_GROUP(main_grp_hud, "HUD", 1);
+
+/* act_recipe.c is not linked here: no film recipe matches */
+const struct act_recipe act_recipes[1];
+int act_recipe_find(void)
+{
+	return -1;
+}
 static const char *const sim_names[] = {
 	"Stock", "Test", "ClassicChrome", "ClassicNeg", "Provia", "Astia", "Velvia", "ProNegStd",
 	"Eterna", "RealaAce", "EternaBB",
@@ -69,6 +77,8 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	CHECK(13, act_look_st.presses == 10 && sim_sets == 10 && act_look_st.hide_tick == 0);
 	CHECK(14, !act_look.step());
 	CHECK(15, act_look.name[0] && act_look.help[0] == '(');
+	/* no recipe matches: the look's own name */
+	CHECK(16, act_look_current() == fenykl_cfg_main_look_sel.names[main_look_sel]);
 
 	sim_exit_code = sim_fail;
 }
