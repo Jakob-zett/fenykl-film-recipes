@@ -14,6 +14,7 @@
 #include "main_startmode.h"
 #include "main_vignette.h"
 #include "main_tint.h"
+#include "main_exif.h"
 #if FENYKL_HAS_AFC
 #include <afc.h>
 #endif
@@ -103,6 +104,7 @@ static void main_log_apply(const struct fenykl_cfg_opt *o, int32_t old)
 	main_vignette_set_level(level);
 	main_tint_set_level(level);
 	main_startmode_set_level(level);
+	main_exif_set_level(level);
 	if (o)
 		fenykl_log_info(&main_log, "log level %s (was %s)", main_log_names[main_log_level],
 				main_log_names[old]);
@@ -295,6 +297,7 @@ static void main_status(const struct fenykl_hud_stats *hs)
 	main_vignette_status();
 	main_tint_status();
 	main_startmode_status();
+	main_exif_status();
 }
 
 void plugin_main(uint32_t load_base, uint32_t image_size)
@@ -314,6 +317,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	main_grain_size_start();
 	main_vignette_start();
 	main_tint_start();
+	main_exif_start();
 #endif
 	main_start_ui();
 #if MAIN_HUD
@@ -344,6 +348,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 		main_vignette_tick();
 		main_tint_tick();
 		main_startmode_tick();
+		main_exif_tick();
 		if (slow)
 			fenykl_ui_tick();
 		for (unsigned int i = 0; main_st.drawing && main_feats[i]; i++)

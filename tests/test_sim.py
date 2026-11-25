@@ -63,6 +63,11 @@ firmware functions placed at their real firmware addresses. Every C test program
   returns for the builder, or goes on to the default; Look/Test with Grain on fill the two key rows
   and publish per-channel tinted copies of the stock gamma curves in alternating buffers (quiet time),
   Off and Grain Off put all back, a foreign row is left alone, a failed firmware check is inert.
+- main_exif: the main plugin's E-M10 II "Name in EXIF" option (sdk/projects/main/main_exif.c) on a
+  fake property registry and settings cache: the text (recipe and look, look alone, cut at 63), only
+  the Artist word repointed while the Copyright switch is On, switch and Copyright copies only with
+  the cache word holding the store object (filled when empty, repaired), menus and Off give back,
+  wrong heads wait, the override table, changed words and writes into a copy stop the module.
 - afc_sm: the contrast client's attach/detach state machine (sdk/lib/afc_sm.c): boot delay, settle
   and cooldown, the stop on a gate, the callback's stop, a stop pending while live view is off, and
   every error path ending passive.
@@ -298,6 +303,16 @@ PROGRAMS = {
                     "-Wl,--section-start=.fw.tinttone2=0x604bdd81",
                     "-Wl,--section-start=.fw.tintpick=0x604b8049",
                     "-Wl,--section-start=.fw.tintdefault=0x604b8320"],
+        "target": EM10II,
+    },
+    "main_exif": {
+        "sources": [
+            SIM / "main" / "test_main_exif.c",
+            SIM / "main" / "rbswap_fw.S",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore"],
         "target": EM10II,
     },
     "afc_sm": {
