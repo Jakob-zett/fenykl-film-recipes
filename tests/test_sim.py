@@ -53,6 +53,11 @@ firmware functions placed at their real firmware addresses. Every C test program
 - main_vignette: the main plugin's E-M10 II "Vignette" option (sdk/projects/main/main_vignette.c)
   on fake shading curves: nothing written while Stock, Off/Soft/Strong/Heavy scale the darkening,
   Stock restores exactly, neighbours untouched, foreign curves and a checksum mismatch refused.
+- main_exif: the main plugin's E-M10 II "Name in EXIF" option (sdk/projects/main/main_exif.c) on a
+  fake property registry and settings cache: the text (recipe and look, look alone, cut at 63), only
+  the Artist word repointed while the Copyright switch is On, switch and Copyright copies only with
+  the cache word holding the store object (filled when empty, repaired), menus and Off give back,
+  wrong heads wait, the override table, changed words and writes into a copy stop the module.
 - main_tint: the main plugin's E-M10 II "Tint" option (sdk/projects/main/main_tint.c,
   main_tint_stub.S) on fake firmware words and tables: the stub picks three curve pointers from the
   published groups (tone set, R/G/B, mode and space entry) into the RGB-curve selector's outputs and
@@ -284,6 +289,16 @@ PROGRAMS = {
                     "-Wl,--section-start=.fw.tinttone2=0x604bdd81",
                     "-Wl,--section-start=.fw.tintpick=0x604b8049",
                     "-Wl,--section-start=.fw.tintdefault=0x604b8320"],
+        "target": EM10II,
+    },
+    "main_exif": {
+        "sources": [
+            SIM / "main" / "test_main_exif.c",
+            SIM / "main" / "rbswap_fw.S",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore"],
         "target": EM10II,
     },
     "afc_sm": {
