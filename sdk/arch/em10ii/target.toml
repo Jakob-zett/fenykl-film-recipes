@@ -45,6 +45,8 @@ capabilities = [
   "fnfunc", "lens",
   # wb_base: the colour-matrix bases in the property registry (body.h, fenykl_body.h)
   "wb_base",
+  # pmode: the mode dial and the picture-mode setting's public write (body.h, fenykl_body.h)
+  "pmode",
   # shot: the screenshot (lib/shot.c), PRIM still-image pool block 0 lent for the write
   "shot",
   # devmon: the dev monitor (lib/devmon_*.c, docs/devmon.md), opt-in: linked only into plugins

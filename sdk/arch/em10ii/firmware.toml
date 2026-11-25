@@ -1374,6 +1374,24 @@ note = "display driver shadow of osd idx 0, 1, 2 = the requested buffers of GPI 
 # what a plugin swaps to add one row. Read by hand in the v1.4 listing and the image bytes. The
 # setting layer runs in the caller's task (GUI and camera-control tasks, CPU0 [inferred]).
 
+[setting_set]
+address = 0x6029C270
+saves = ["d2", "d3", "a2"]
+frame = 0x10
+evidence = "high"
+returns = "unsigned"
+args = ["d unsigned id", "d unsigned value"]
+note = "sec2, the public setting write (no movm; ret [d2,d3,a2],16 at 0x6029C2B7); all 13 CALLs use [d2,d3,a2],16 (the setting layer's own callers 0x60298ED1..0x602A2247). D0 = setting id, D1 = API value: 0x602A4E8E maps it through the record's xlat to a row index (custom hook +0x14 when set), then the setter 0x6029CAE5(id, index): member write or slots.pmode_setter-style hook, 0x6029CF11(id), the entry's +0x18 hook, then the change listeners 0x6029D496 (0x615DD334 queues a fixed id list, not 0x6F; 0x615DD338 logs). No equality check: the same value runs every hook again but changes no data. Setting 0x6F (picture mode): value 12 = ART Grainy Film I (raw 0x9481 = 104, key 0x01010068), 13 = II; its +0x18 hook 0x602A0CD6 runs the per-mode sync 0x602A3DFF and api_rec_Notify_Rec_Mode_Change 0x602DC2A3. Run natively in the lab (olympus-e120-lab e120_lab/START-MODE.md, start_mode.py, mode_capture.py) with semaphore 100 and the memory-manager exclusion modelled. CPU0 task"
+
+[setting_get]
+address = 0x6029C1EF
+saves = ["d2", "d3", "a2", "a3"]
+frame = 0x14
+evidence = "high"
+returns = "unsigned"
+args = ["d unsigned id"]
+note = "sec2, the public setting read: the API value of setting D0 (composite settings: members composed into a 0x40-byte scratch buffer of the ring 0x61862B48 and compared with the record rows, 0x602A4F21). 0x602A0CD6 calls it with 111 (picture mode). CPU0 task"
+
 [setting_member_write]
 address = 0x6029C40B
 saves = ["d2", "d3", "a2", "a3"]

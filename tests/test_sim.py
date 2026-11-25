@@ -30,6 +30,10 @@ firmware functions placed at their real firmware addresses. Every C test program
 - main_refresh: the main plugin's "Auto update" (sdk/projects/main/main_refresh.c) with "Muted
   look": Off waits for the periodic check, On puts the look in place one tick after the change,
   a resting copy keeps the request open until its quiet time is over, switching Off drops it.
+- main_startmode: the main plugin's "Start mode" (sdk/projects/main/main_startmode.c) on mocked
+  picture-mode setting and mode dial: Off writes nothing; FilmMode after a settled live view on
+  P/A/S/M sets Grainy Film I once and Grain off Off; ART, Grainy Film II, a user Grain level and no
+  live view are left alone.
 - act_look: the main plugin's "Next look" Button Function action (sdk/projects/main/act_look.c):
   step order (wrap, "Test" skipped), presses set the option and are never busy.
 - act_recipe: the main plugin's "Next recipe" Button Function action (sdk/projects/main/act_recipe.c)
@@ -196,6 +200,16 @@ PROGRAMS = {
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
         "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore", "irq_lock", "irq_unlock",
                    "dcache_flush_all"],
+        "target": EM10II,
+    },
+    "main_startmode": {
+        "sources": [
+            SIM / "main" / "test_main_startmode.c",
+            SIM / "main" / "startmode_fw.S",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["setting_set", "setting_get", "ui_key_get_state"],
         "target": EM10II,
     },
     "act_look": {

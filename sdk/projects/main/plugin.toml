@@ -25,3 +25,7 @@ sources = ["act_shot.c"]
 # The R/B swap: no hook, the colour-matrix bases repointed to swapped copies.
 [capabilities.wb_base]
 sources = ["main_rbswap_wb.c", "main_rbswap_base.c"]
+
+# "Start mode": the picture mode through the firmware's public setting write.
+[capabilities.pmode]
+sources = ["main_startmode.c"]

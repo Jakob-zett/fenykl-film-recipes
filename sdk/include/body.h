@@ -218,6 +218,23 @@ static inline int fenykl_wb_mode(void);
 static inline void fenykl_wb_lv_matrix(int16_t *m);
 #endif
 
+/* --- pmode: the mode dial and the picture-mode setting; CPU0 task --- */
+#if FENYKL_HAS_PMODE
+/* Also from fenykl_body.h: FENYKL_PMODE_GRAINY_I and FENYKL_PMODE_GRAINY_II (the ART filters Grainy
+   Film I and II as picture-mode values). */
+
+/* The mode dial's value in the target's encoding, for logs. */
+static inline uint32_t fenykl_dial(void);
+/* d (fenykl_dial) is P, A, S or M. */
+static inline bool fenykl_dial_pasm(uint32_t d);
+/* The picture mode in the target's encoding (the setting's public value). */
+static inline uint32_t fenykl_pmode_get(void);
+/* Sets the picture mode the way the menu does: the firmware's public setting write with its hooks
+   and change notifications. CPU0 task, never from a hook or an ISR (the setting layer waits on
+   its semaphore). */
+static inline void fenykl_pmode_set(uint32_t v);
+#endif
+
 #include "fenykl_body.h"
 
 #endif

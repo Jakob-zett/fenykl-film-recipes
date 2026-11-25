@@ -645,4 +645,33 @@ static inline uint32_t fenykl_shot_buf_free(uint32_t handle)
 }
 #endif
 
+#if FENYKL_HAS_PMODE
+#define FBODY_SETTING_PMODE 111u	/* setting 0x6F: picture mode (firmware.toml setting_set) */
+#define FBODY_DIAL_CODE 0x02021901u	/* ui_key_get_state: the dial value, not one ladder bit */
+#define FENYKL_PMODE_GRAINY_I 12u	/* pmode_xlat API values: raw 0x9481 104 / 105, keys */
+#define FENYKL_PMODE_GRAINY_II 13u	/* 0x01010068 / 0x01020068 (olympus-e120-lab MODE-CAPTURE) */
+
+static inline uint32_t fenykl_dial(void)
+{
+	return fw_ui_key_get_state(FBODY_DIAL_CODE);
+}
+
+/* P 1, A 2, S 3, M 4; movie 0x0A, iAUTO 0x31, SCN 0x2A, ART 0x33, Photo Story 0x39
+   (lib/devmon_proto.c fdm_dial_values) */
+static inline bool fenykl_dial_pasm(uint32_t d)
+{
+	return d >= 1u && d <= 4u;
+}
+
+static inline uint32_t fenykl_pmode_get(void)
+{
+	return fw_setting_get(FBODY_SETTING_PMODE);
+}
+
+static inline void fenykl_pmode_set(uint32_t v)
+{
+	fw_setting_set(FBODY_SETTING_PMODE, v);
+}
+#endif
+
 #endif
