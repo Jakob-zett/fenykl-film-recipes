@@ -1,5 +1,11 @@
 # fenykl
 
+> [!NOTE]
+> **This fork adds in-camera film recipes** (Fuji-style colour, tone, grain and split toning, one
+> button to switch, recipe name in the viewfinder and in EXIF) to the main plugin. See
+> **[docs/film-recipes.md](docs/film-recipes.md)**. Everything below is the upstream fenykl README by
+> Josef Gajdusek: install the loader as described there first.
+
 <p align="center">
   <em>Prometheus stole fire from the Olympians in a fennel stalk.</em>
 </p>
