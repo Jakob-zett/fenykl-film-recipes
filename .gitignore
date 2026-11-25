@@ -15,3 +15,4 @@ toolchain/install/*
 
 # generated locally from vendor firmware (olympus-e120-lab export_look_header.py)
 sdk/projects/main/look_recipes.h
+sdk/projects/main/look_tint.h

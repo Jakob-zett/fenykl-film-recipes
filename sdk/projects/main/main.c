@@ -10,6 +10,7 @@
 #include "main_look.h"
 #include "main_diag.h"
 #include "main_grain.h"
+#include "main_tint.h"
 #if FENYKL_HAS_AFC
 #include <afc.h>
 #endif
@@ -86,6 +87,7 @@ static void main_log_apply(const struct fenykl_cfg_opt *o, int32_t old)
 	main_look_set_level(level);
 	main_diag_set_level(level);
 	main_grain_set_level(level);
+	main_tint_set_level(level);
 	if (o)
 		fenykl_log_info(&main_log, "log level %s (was %s)", main_log_names[main_log_level],
 				main_log_names[old]);
@@ -274,6 +276,7 @@ static void main_status(const struct fenykl_hud_stats *hs)
 	main_look_status();
 	main_diag_status();
 	main_grain_status();
+	main_tint_status();
 }
 
 void plugin_main(uint32_t load_base, uint32_t image_size)
@@ -290,6 +293,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	main_look_start();
 	main_diag_start();
 	main_grain_start();
+	main_tint_start();
 #endif
 	main_start_ui();
 #if MAIN_HUD
@@ -316,6 +320,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 		main_look_tick();
 		main_diag_tick();
 		main_grain_tick();
+		main_tint_tick();
 		if (slow)
 			fenykl_ui_tick();
 		for (unsigned int i = 0; main_st.drawing && main_feats[i]; i++)
