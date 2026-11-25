@@ -108,49 +108,8 @@ static void start_run(void)
 	start_grain();
 }
 
-/*
- * Settings watch (diagnosis, olympus-e120-lab e120_lab/CAMERA-RUN-6.md run 9): the settings the
- * picture-mode refresh resets together (EDIT-REFRESH.md: the 19-value block of 0x602a38c1) and 111,
- * read with the public getter once a second, every change logged. Finds the setting of the ART effect
- * "Pin-Hole", which Grainy Film needs for its vignette mask. Reads only.
- */
-#define START_WATCH_TICKS (1000u / MAIN_TICK_MS)
-
-static const uint16_t start_watch_ids[] = { 111, 8, 7, 59, 130, 131, 105, 967, 307, 362, 394, 395,
-					     396, 424, 425, 593, 594, 666, 667, 397 };
-
-#define START_WATCH_N (sizeof(start_watch_ids) / sizeof(start_watch_ids[0]))
-
-static struct {
-	uint32_t val[START_WATCH_N];
-	uint32_t ticks, changes;
-	bool read;
-} start_watch;
-
-static void start_watch_tick(void)
-{
-	if (start_watch.ticks++ % START_WATCH_TICKS)
-		return;
-	for (unsigned int i = 0; i < START_WATCH_N; i++) {
-		uint32_t v = fenykl_setting_get(start_watch_ids[i]);
-
-		if (start_watch.read && v == start_watch.val[i])
-			continue;
-		if (start_watch.read) {
-			start_watch.changes++;
-			fenykl_log_info(&main_startmode_log, "setting %u: %u -> %u", start_watch_ids[i],
-					start_watch.val[i], v);
-		} else {
-			fenykl_log_info(&main_startmode_log, "setting %u = %u", start_watch_ids[i], v);
-		}
-		start_watch.val[i] = v;
-	}
-	start_watch.read = true;
-}
-
 void main_startmode_tick(void)
 {
-	start_watch_tick();
 	if (start_st.result != START_WAITING)
 		return;
 	start_st.ticks++;
