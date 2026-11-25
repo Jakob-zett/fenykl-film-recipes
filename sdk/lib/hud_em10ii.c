@@ -9,6 +9,10 @@
  * - panel destroy: drops the widget pointers when the panel is ours (the next panel is created
  *   before the old one is destroyed). Never frees a widget.
  * - GUI app OnMessage: HUD_EVENT, posted by fenykl_hud_tick, sets the widgets' image handles.
+ *   The info panel already on screen when the slots were replaced (power-on on the LCD) never
+ *   passes the create slot: until the first create, the first HUD_EVENT gives it the widgets the
+ *   create would have made (otherwise the HUD stays empty until the panel is rebuilt, e.g. by a
+ *   change to the EVF and back).
  * Each element has three image records: two for its content (the task encodes into the one the GUI
  * side neither holds as newest nor shows, and hands it over with `ready`) and an empty one (all
  * transparent), shown while the element is hidden or fenykl_hud_visible is false. Widget calls run
@@ -31,6 +35,7 @@
 #define HUD_EVENT 0x7E47u		/* private GUI event code: no operand in the firmware uses it */
 #define HUD_WIDGET_ID 0xF0u		/* + element index; >= 0x96: the panel's id lookup never returns it */
 #define HUD_TYPE_IMAGE 0x8003u
+#define HUD_INFO_VT 0x60C9801Cu		/* class vtable of the still live-view info panel (id 10) */
 #define HUD_ISO_ID 0x91u
 #define HUD_LIST_IMAGE 1147u		/* stock "P" icon of the image list: shown until a handle is set */
 #define HUD_IMG_TYPE 0x0Eu		/* stock image record type, 8 bpp */
@@ -83,6 +88,7 @@ static struct {
 	struct hud_widget w[FENYKL_HUD_ELEMS_MAX];
 	void *volatile panel;		/* the panel holding the widgets */
 	volatile bool posted;		/* HUD_EVENT posted, not yet received */
+	volatile bool adopted;		/* the power-on panel was given widgets (or none was there) */
 	unsigned int waits;		/* ticks since the post */
 	uint32_t heap_stack[HUD_HEAP_DEPTH];	/* GUI task */
 	unsigned int pool_used;		/* words of fenykl_hud_pool given out */
@@ -233,19 +239,15 @@ static void hud_make_widget(void *app, void *panel, unsigned int i, bool visible
 	hn.st.made++;
 }
 
-static int hud_panel_create(void *panel)
+/* Makes the elements' widgets on panel, which becomes the one holding them; GUI task. */
+static void hud_fill_panel(void *panel)
 {
-	int r = fw_orig_info_panel_create(panel);
-
-	if (hud_on_cpu1() || !r)
-		return r;
 	uint32_t app = fenykl_rd32(FW_GUI_APP);
 	int rects = (int16_t)fenykl_rd16(app + HUD_APP_RECTS);
 	int rect = (int16_t)fenykl_rd16(app + HUD_APP_RECT);
 	unsigned int n = hud.count;
 	bool visible = fenykl_hud_visible();
 
-	hn.st.creates++;
 	hn.panel = panel;
 	for (unsigned int i = 0; i < n; i++) {
 		hn.w[i].obj = NULL;
@@ -254,12 +256,23 @@ static int hud_panel_create(void *panel)
 	/* the records hold HUD_RECTS rects */
 	if (rects > HUD_RECTS || rect < 0 || rect >= HUD_RECTS) {
 		hn.st.failed += n;
-		return r;
+		return;
 	}
 	for (unsigned int i = 0; i < n; i++)
 		hud_make_widget((void *)app, panel, i, visible);
 	hn.st.heap_free = hud_heap_free(HUD_HEAP_POOL6 +
 					0x10u * (fenykl_rd16((uint32_t)panel + HUD_W_POOL) >> 8 & 1u));
+}
+
+static int hud_panel_create(void *panel)
+{
+	int r = fw_orig_info_panel_create(panel);
+
+	if (hud_on_cpu1() || !r)
+		return r;
+	hn.st.creates++;
+	hn.adopted = true;
+	hud_fill_panel(panel);
 	return r;
 }
 FENYKL_CALLBACK(gui_panel_create, hud_panel_create);
@@ -280,6 +293,23 @@ static void hud_panel_destroy(void *panel)
 }
 FENYKL_CALLBACK(gui_obj_method, hud_panel_destroy);
 
+/* The info panel on screen since before the slots, while no panel was created since: the one to
+   adopt; NULL otherwise. Reads only. */
+static void *hud_boot_panel(void)
+{
+	uint32_t at, obj;
+
+	if (hn.adopted || hn.panel || !hud.count)
+		return NULL;
+	at = fenykl_rd32(FW_GUI_APP) + HUD_APP_PANEL;
+	if (!fenykl_dram_ptr(at, 4))
+		return NULL;
+	obj = fenykl_rd32(at);
+	if (!fenykl_dram_ptr(obj, 4) || fenykl_rd32(obj) != HUD_INFO_VT)
+		return NULL;
+	return (void *)obj;
+}
+
 /* The panel holding the widgets is the one on screen: only then are they touched (a widget freed
    by another path must not be). */
 static bool hud_live(void)
@@ -293,6 +323,13 @@ static int hud_app_message(void *app, unsigned int code, unsigned int p1, void *
 {
 	if ((code & 0xFFFFu) != HUD_EVENT || hud_on_cpu1())
 		return fw_orig_gui_app_message(app, code, p1, p2);
+	void *boot = hud_boot_panel();
+
+	if (boot) {
+		hn.adopted = true;
+		hn.st.adopts++;
+		hud_fill_panel(boot);
+	}
 	bool live = hud_live(), visible = fenykl_hud_visible();
 
 	hn.posted = false;
@@ -365,7 +402,7 @@ void fenykl_hud_tick(void)
 			want_post = want_post || w->obj;
 		}
 	}
-	if (!want_post || !hud_live()) {
+	if (!hud_boot_panel() && (!want_post || !hud_live())) {
 		hn.waits = 0;
 		return;
 	}

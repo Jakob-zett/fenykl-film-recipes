@@ -275,8 +275,8 @@ static void main_status(const struct fenykl_hud_stats *hs)
 			hs->destroys, hs->heap_free, hs->posts);
 	fenykl_log_info(&main_log, "  post_fail %u unstuck %u msgs %u swaps %u", hs->post_fail,
 			hs->unstuck, hs->messages, hs->swaps);
-	fenykl_log_info(&main_log, "  cpu1 %u nofont %u miss %u", hs->cpu1, hs->nofont,
-			hs->glyph_miss);
+	fenykl_log_info(&main_log, "  cpu1 %u nofont %u miss %u adopts %u", hs->cpu1, hs->nofont,
+			hs->glyph_miss, hs->adopts);
 #else
 	(void)hs;
 	fenykl_log_info(&main_log, "status t %u", main_st.ticks);

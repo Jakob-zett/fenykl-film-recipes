@@ -7,7 +7,8 @@
  * the factory, attach and the shown image per element at a panel create, one post per tick for
  * every change, the swaps in the GUI task (records decoded and compared with the rendered bitmaps), the empty image while
  * hidden or on another INFO screen, a lost and a refused post, the panel's destroy, the next panel
- * showing the newest content, refused widgets and CPU1 calls. plugin_main sets sim_exit_code to
+ * showing the newest content, refused widgets and CPU1 calls; the info panel on screen before the
+ * slots (power-on) given the widgets at the first event, another panel class left alone. plugin_main sets sim_exit_code to
  * the mask of failed checks below, or 16 + the number of the first failed widget step (0 = pass).
  */
 #include "sim_hud.h"
@@ -285,6 +286,35 @@ static int sim_check_install(void)
 	fenykl_hud_tick();
 	if (sim_gui.posts)
 		return 4;
+	/* the info panel on screen since before the slots (power-on): another class is left alone; the
+	   info panel gets the widgets at the first event, once */
+	sim_screen(0);
+	sim_panels[0][0] = 0x60CB192Cu;
+	fenykl_hud_tick();
+	if (sim_gui.posts || sim_message(SIM_EVENT) != 0 || sim_gui.widgets)
+		return 25;
+	sim_panels[0][0] = 0x60C9801Cu;
+	sim_first = sim_gui.widgets;
+	fenykl_hud_tick();
+	if (sim_gui.posts != 1 || sim_message(SIM_EVENT) != 0 || sim_gui.widgets != SIM_ELEMS)
+		return 26;
+	for (unsigned int i = 0; i < SIM_ELEMS; i++)
+		if (sim_gui.w[i].parent != (uint32_t)sim_panels[0] ||
+		    sim_gui.w[i].attached != (uint32_t)sim_panels[0] || !sim_shows(i, i == 0))
+			return 27;
+	fenykl_hud_tick();
+	sim_message(SIM_EVENT);
+	struct fenykl_hud_stats ad;
+
+	fenykl_hud_get_stats(&ad);
+	if (sim_gui.widgets != SIM_ELEMS || ad.adopts != 1 || ad.creates != 0 || ad.made != SIM_ELEMS)
+		return 28;
+	/* the rest as from a clean start: the panel's own create makes the next widgets (the GUI
+	   creates the next panel before it destroys the old one) */
+	sim_screen(1);
+	sim_gui.posts = 0;
+	sim_gui.widgets = 0;
+	sim_panels[0][0] = 0;
 	if (sim_create(0) != 1 || sim_gui.stock_create != 1 || sim_gui.widgets != SIM_ELEMS)
 		return 5;
 	for (unsigned int i = 0; i < SIM_ELEMS; i++) {
@@ -308,7 +338,7 @@ static int sim_check_install(void)
 	struct fenykl_hud_stats st;
 
 	fenykl_hud_get_stats(&st);
-	return st.creates == 1 && st.made == SIM_ELEMS && st.heap_free == 216 ? 0 : 8;
+	return st.creates == 1 && st.made == 2 * SIM_ELEMS && st.heap_free == 216 ? 0 : 8;
 }
 
 /* One post per tick for all changes, swaps in the GUI task, visibility, hide, lost and refused

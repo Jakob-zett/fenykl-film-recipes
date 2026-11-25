@@ -137,6 +137,7 @@ struct fenykl_hud_stats {
 	uint32_t cpu1;		/* slot calls on CPU1 (passed to the stock function) */
 	uint32_t nofont;	/* renders refused: no font */
 	uint32_t glyph_miss;	/* renders refused: missing glyph or text too long */
+	uint32_t adopts;	/* power-on info panels given widgets at the first update event */
 };
 
 /* Checks the stock record the widgets are made from, sets the INFO screens in which elements are
