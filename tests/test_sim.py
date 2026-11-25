@@ -27,6 +27,9 @@ firmware functions placed at their real firmware addresses. Every C test program
 - main_look: the main plugin's E-M10 II "Muted look" (sdk/projects/main/main_look.c) on fake Muted
   descriptor words and tables: stores, kept, recipe change into the other copy, the quiet time, the
   restore, checksum and foreign-word refusals, a word put back by the firmware.
+- main_vignette: the main plugin's E-M10 II "Vignette" option (sdk/projects/main/main_vignette.c)
+  on fake shading curves: nothing written while Stock, Off/Soft/Strong/Heavy scale the darkening,
+  Stock restores exactly, neighbours untouched, foreign curves and a checksum mismatch refused.
 - act_look: the main plugin's "Next look" Button Function action (sdk/projects/main/act_look.c):
   step order (wrap, "Test" skipped), presses set the option and are never busy.
 - main_diag: the main plugin's E-M10 II grain diagnosis (sdk/projects/main/main_diag.c,
@@ -158,6 +161,17 @@ PROGRAMS = {
     "main_look": {
         "sources": [
             SIM / "main" / "test_main_look.c",
+            SIM / "main" / "look_fw.S",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore", "irq_lock", "irq_unlock",
+                   "dcache_flush_all"],
+        "target": EM10II,
+    },
+    "main_vignette": {
+        "sources": [
+            SIM / "main" / "test_main_vignette.c",
             SIM / "main" / "look_fw.S",
             SIM / "hooks_em10ii" / "sim_start.S",
         ],
