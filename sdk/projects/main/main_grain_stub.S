@@ -17,8 +17,7 @@
  *                set: source 0 (the image) keeps Cb and Cr (gains 1024, stock 0); source 1 (the
  *                grain texture) stays without Cb/Cr and takes its mode word +108, its Y gain +112 and
  *                the output word +152 from main_grain_mode1/gain/coef (stock 0x2A0000/1024/1024).
- *                Camera run 2026-11-24: +112 = 256 and 512 gave the same grain, pixel for pixel, so
- *                the levels also try +152 and +108. On entry d3 = 1024 (0x604ACC56), a3 = the
+ *                Camera run 4: +112 is the grain amplitude; +108/+152 stay stock. On entry d3 = 1024 (0x604ACC56), a3 = the
  *                builder's context; the stub returns for the builder with its ret [d2,d3,a2,a3],20
  *                and d0 = d1 = 0 as the stock tail does. Only MDR differs from stock (the return
  *                address of the helper call).
