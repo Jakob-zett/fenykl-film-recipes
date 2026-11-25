@@ -31,7 +31,7 @@ FENYKL_CFG_GROUP(main_grp_look, "Look", 2);
 /* not const: check 30 moves a name */
 static const char *sim_look_names[] = {
 	"Stock", "Test", "ClassicChrome", "ClassicNeg", "Provia", "Astia", "Velvia", "ProNegStd",
-	"Eterna", "RealaAce", "EternaBB", "Acros", "AcrosYe", "AcrosR", "AcrosG", "Monochrome",
+	"Eterna", "RealaAce", "EternaBB", "Acros", "AcrosYe", "AcrosR", "AcrosG", "Monochrome", "Leiter",
 };
 static const char *const sim_grain_names[] = { "Off", "None", "Weak", "Strong", "Heavy" };
 static const char *const sim_gsize_names[] = { "Off", "x1.5", "x2", "x3" };

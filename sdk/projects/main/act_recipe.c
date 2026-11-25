@@ -42,12 +42,12 @@ FENYKL_LOG_MODULE(act_recipe_log, "recipefn", FENYKL_LOG_INFO);
 enum {
 	LK_STOCK, LK_TEST, LK_CLASSIC_CHROME, LK_CLASSIC_NEG, LK_PROVIA, LK_ASTIA, LK_VELVIA,
 	LK_PRO_NEG_STD, LK_ETERNA, LK_REALA_ACE, LK_ETERNA_BB, LK_ACROS, LK_ACROS_YE, LK_ACROS_R,
-	LK_ACROS_G, LK_MONOCHROME, LK_COUNT
+	LK_ACROS_G, LK_MONOCHROME, LK_LEITER, LK_COUNT
 };
 
 static const char *const act_recipe_look_names[LK_COUNT] = {
 	"Stock", "Test", "ClassicChrome", "ClassicNeg", "Provia", "Astia", "Velvia", "ProNegStd",
-	"Eterna", "RealaAce", "EternaBB", "Acros", "AcrosYe", "AcrosR", "AcrosG", "Monochrome",
+	"Eterna", "RealaAce", "EternaBB", "Acros", "AcrosYe", "AcrosR", "AcrosG", "Monochrome", "Leiter",
 };
 
 enum { GR_OFF, GR_NONE, GR_WEAK, GR_STRONG, GR_HEAVY };	/* "Grain", main_grain.c */
@@ -59,6 +59,7 @@ enum { VG_STOCK, VG_OFF, VG_SOFT, VG_STRONG, VG_HEAVY };	/* "Vignette", main_vig
 const struct act_recipe act_recipes[] = {
 	{ "Stock",        LK_STOCK,          GR_OFF,    GS_OFF,  TN_OFF,  VG_STOCK },
 	{ "Kodachrome64", LK_CLASSIC_CHROME, GR_WEAK,   GS_OFF,  TN_LOOK, VG_SOFT },
+	{ "Saul Leiter",  LK_LEITER,         GR_WEAK,   GS_X1_5, TN_OFF,  VG_SOFT },
 	{ "Portra 400",   LK_CLASSIC_CHROME, GR_STRONG, GS_OFF,  TN_LOOK, VG_STOCK },
 	{ "Superia 400",  LK_CLASSIC_NEG,    GR_STRONG, GS_X2,   TN_LOOK, VG_STOCK },
 	{ "Portra 160",   LK_PRO_NEG_STD,    GR_WEAK,   GS_X1_5, TN_LOOK, VG_STOCK },
