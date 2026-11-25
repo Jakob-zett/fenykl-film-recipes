@@ -59,7 +59,7 @@ enum { VG_STOCK, VG_OFF, VG_SOFT, VG_STRONG, VG_HEAVY };	/* "Vignette", main_vig
 const struct act_recipe act_recipes[] = {
 	{ "Stock",        LK_STOCK,          GR_OFF,    GS_OFF,  TN_OFF,  VG_STOCK },
 	{ "Kodachrome64", LK_CLASSIC_CHROME, GR_WEAK,   GS_OFF,  TN_LOOK, VG_SOFT },
-	{ "Saul Leiter",  LK_LEITER,         GR_WEAK,   GS_X1_5, TN_OFF,  VG_SOFT },
+	{ "Saul Leiter",  LK_LEITER,         GR_WEAK,   GS_X1_5, TN_LOOK, VG_SOFT },
 	{ "Portra 400",   LK_CLASSIC_CHROME, GR_STRONG, GS_OFF,  TN_LOOK, VG_STOCK },
 	{ "Superia 400",  LK_CLASSIC_NEG,    GR_STRONG, GS_X2,   TN_LOOK, VG_STOCK },
 	{ "Portra 160",   LK_PRO_NEG_STD,    GR_WEAK,   GS_X1_5, TN_LOOK, VG_STOCK },
