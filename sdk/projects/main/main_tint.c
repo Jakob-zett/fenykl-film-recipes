@@ -1,6 +1,6 @@
 /*
  * main: option "Tint" (E-M10 II v1.4): tone-dependent colour through the camera's per-channel RGB
- * gamma curves. While "Tint" is Look or Test and "Grain" is Weak or Strong (Grainy Film is then the
+ * gamma curves. While "Tint" is Look or Test and "Grain" is not Off (Grainy Film is then the
  * colour carrier with the Muted look, main_grain.c), a Grainy Film still gets three different gamma
  * curves for R, G and B: the stock curve with the look's per-channel tint (Look: the tint fitted for
  * the selected "Muted look" recipe; Test: a strong cool-shadow / warm-highlight split for a camera
