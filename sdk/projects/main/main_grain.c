@@ -48,10 +48,10 @@ FENYKL_LOG_MODULE(main_grain_log, "grain", FENYKL_LOG_INFO);
 
 /* The three mixer words the stub takes from the plugin (stock Grainy Film values in GRAIN_STOCK):
    +108 the grain source's shift/mode word, +112 its Y gain, +152 the output-section word.
-   Camera run 2026-11-24: +112 = 256 (Weak) and 512 (Strong) gave the same grain pixel for pixel
-   (olympus-e120-lab e120_lab/CAMERA-RUN-3.md), so which word sets the visible grain strength is
-   open. The T levels each change one word from stock for one camera run; Weak/Strong stay as they
-   were until that run says which word to use. */
+   Camera run 4 (2026-11-24, olympus-e120-lab e120_lab/CAMERA-RUN-4.md): +112 sets the grain
+   amplitude about linearly (high-pass std in a mid-grey patch: 0 -> 1.9, 256 -> 4.7, 512 -> 9.3,
+   1024 -> 16.3, 2048 -> 34 and darker); +152 (0/512/2048) changed nothing visible. +108 and +152
+   stay stock. In near-white areas the tone curve clips the grain, so there all levels look alike. */
 struct grain_level {
 	uint32_t mode1, gain, coef;
 };
@@ -59,19 +59,12 @@ struct grain_level {
 #define GRAIN_MODE1_STOCK 0x002A0000u
 #define GRAIN_STOCK { GRAIN_MODE1_STOCK, 1024u, 1024u }
 
-static const char *const grain_names[] = {
-	"Off", "Weak", "Strong", "T1-g0", "T2-g2048", "T3-c512", "T4-c0", "T5-c2048", "T6-m0",
-};
+static const char *const grain_names[] = { "Off", "Weak", "Strong", "Heavy" };
 static const struct grain_level grain_levels[] = {
 	GRAIN_STOCK,					/* Off: not applied */
-	{ GRAIN_MODE1_STOCK, 256u, 1024u },		/* Weak */
-	{ GRAIN_MODE1_STOCK, 512u, 1024u },		/* Strong */
-	{ GRAIN_MODE1_STOCK, 0u, 1024u },		/* T1: source-1 Y gain 0 */
-	{ GRAIN_MODE1_STOCK, 2048u, 1024u },		/* T2: source-1 Y gain 2048 */
-	{ GRAIN_MODE1_STOCK, 1024u, 512u },		/* T3: +152 = 512 */
-	{ GRAIN_MODE1_STOCK, 1024u, 0u },		/* T4: +152 = 0 */
-	{ GRAIN_MODE1_STOCK, 1024u, 2048u },		/* T5: +152 = 2048 */
-	{ 0u, 256u, 1024u },				/* T6: +108 = 0 (no source-1 shifts), Y gain 256 */
+	{ GRAIN_MODE1_STOCK, 256u, 1024u },		/* Weak: a quarter of Grainy Film's */
+	{ GRAIN_MODE1_STOCK, 512u, 1024u },		/* Strong: half */
+	GRAIN_STOCK,					/* Heavy: Grainy Film's own, in colour */
 };
 _Static_assert(sizeof(grain_names) / sizeof(grain_names[0]) ==
 	       sizeof(grain_levels) / sizeof(grain_levels[0]), "one level per name");

@@ -50,6 +50,15 @@ static const struct main_feat *const main_feats[] = {
 };
 
 
+#if MAIN_HUD
+/* The HUD pool: the library's 0xD800 bytes are taken by the five features' elements; "Next look"'s
+   name box (act_look.c, 240 x 36) needs about 43 KiB more. These strong definitions replace the
+   library's weak ones (sdk/lib/hud_em10ii.c); the payload region has room after .bss. */
+#define MAIN_HUD_POOL_WORDS ((0xD800u + 0xB000u) / 4u)
+uint32_t fenykl_hud_pool[MAIN_HUD_POOL_WORDS];
+uint32_t fenykl_hud_pool_words = MAIN_HUD_POOL_WORDS;
+#endif
+
 struct main_state {
 	uint32_t ticks;
 	uint16_t gui;			/* super << 8 | state last logged */
