@@ -672,6 +672,11 @@ static inline void fenykl_pmode_set(uint32_t v)
 {
 	fw_setting_set(FBODY_SETTING_PMODE, v);
 }
+
+static inline uint32_t fenykl_setting_get(uint32_t id)
+{
+	return fw_setting_get(id);
+}
 #endif
 
 #endif

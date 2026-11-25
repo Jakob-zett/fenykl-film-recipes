@@ -233,6 +233,9 @@ static inline uint32_t fenykl_pmode_get(void);
    and change notifications. CPU0 task, never from a hook or an ISR (the setting layer waits on
    its semaphore). */
 static inline void fenykl_pmode_set(uint32_t v);
+/* Any setting's public value through the firmware's getter (as fenykl_pmode_get); reads only. CPU0
+   task. For diagnosis: which ids are meaningful is the target's business. */
+static inline uint32_t fenykl_setting_get(uint32_t id);
 #endif
 
 #include "fenykl_body.h"
