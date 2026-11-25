@@ -55,19 +55,21 @@ enum { GS_OFF, GS_X1_5, GS_X2, GS_X3 };			/* "Grain size", main_grain_size.c */
 enum { TN_OFF, TN_LOOK };				/* "Tint", main_tint.c ("Test" unused) */
 enum { VG_STOCK, VG_OFF, VG_SOFT, VG_STRONG, VG_HEAVY };	/* "Vignette", main_vignette.c */
 
-/* Fuji-style film recipes (own names; the film each is modelled on is in FILM-RECIPES.md). */
+/* Fuji-style film recipes (own names; the film each is modelled on is in FILM-RECIPES.md). Vignette
+   is Stock throughout: Grainy Film never builds its vignette mask, so another level does nothing
+   in the film mode (olympus-e120-lab e120_lab/VIGNETTE-GRAINY.md, camera runs 8/9). */
 const struct act_recipe act_recipes[] = {
 	{ "Stock",        LK_STOCK,          GR_OFF,    GS_OFF,  TN_OFF,  VG_STOCK },
-	{ "Kodachrome64", LK_CLASSIC_CHROME, GR_WEAK,   GS_OFF,  TN_LOOK, VG_SOFT },
-	{ "Saul Leiter",  LK_LEITER,         GR_WEAK,   GS_X1_5, TN_LOOK, VG_SOFT },
+	{ "Kodachrome64", LK_CLASSIC_CHROME, GR_WEAK,   GS_OFF,  TN_LOOK, VG_STOCK },
+	{ "Saul Leiter",  LK_LEITER,         GR_WEAK,   GS_X1_5, TN_LOOK, VG_STOCK },
 	{ "Portra 400",   LK_CLASSIC_CHROME, GR_STRONG, GS_OFF,  TN_LOOK, VG_STOCK },
 	{ "Superia 400",  LK_CLASSIC_NEG,    GR_STRONG, GS_X2,   TN_LOOK, VG_STOCK },
 	{ "Portra 160",   LK_PRO_NEG_STD,    GR_WEAK,   GS_X1_5, TN_LOOK, VG_STOCK },
 	{ "Velvia 50",    LK_VELVIA,         GR_WEAK,   GS_OFF,  TN_LOOK, VG_STOCK },
-	{ "CineStill800", LK_ETERNA,         GR_STRONG, GS_X2,   TN_LOOK, VG_SOFT },
-	{ "BleachBypass", LK_ETERNA_BB,      GR_WEAK,   GS_X1_5, TN_LOOK, VG_STRONG },
-	{ "Tri-X 400",    LK_ACROS_YE,       GR_STRONG, GS_X2,   TN_OFF,  VG_SOFT },
-	{ "Delta 3200",   LK_ACROS_R,        GR_HEAVY,  GS_X3,   TN_OFF,  VG_STRONG },
+	{ "CineStill800", LK_ETERNA,         GR_STRONG, GS_X2,   TN_LOOK, VG_STOCK },
+	{ "BleachBypass", LK_ETERNA_BB,      GR_WEAK,   GS_X1_5, TN_LOOK, VG_STOCK },
+	{ "Tri-X 400",    LK_ACROS_YE,       GR_STRONG, GS_X2,   TN_OFF,  VG_STOCK },
+	{ "Delta 3200",   LK_ACROS_R,        GR_HEAVY,  GS_X3,   TN_OFF,  VG_STOCK },
 	{ "Reala 100",    LK_REALA_ACE,      GR_NONE,   GS_OFF,  TN_LOOK, VG_STOCK },
 	{ "Acros 100",    LK_ACROS,          GR_NONE,   GS_OFF,  TN_OFF,  VG_STOCK },
 };
