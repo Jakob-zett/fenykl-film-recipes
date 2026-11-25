@@ -50,6 +50,12 @@ firmware functions placed at their real firmware addresses. Every C test program
 - main_vignette: the main plugin's E-M10 II "Vignette" option (sdk/projects/main/main_vignette.c)
   on fake shading curves: nothing written while Stock, Off/Soft/Strong/Heavy scale the darkening,
   Stock restores exactly, neighbours untouched, foreign curves and a checksum mismatch refused.
+- main_tint: the main plugin's E-M10 II "Tint" option (sdk/projects/main/main_tint.c,
+  main_tint_stub.S) on fake firmware words and tables: the stub picks three curve pointers from the
+  published groups (tone set, R/G/B, mode and space entry) into the RGB-curve selector's outputs and
+  returns for the builder, or goes on to the default; Look/Test with Grain on fill the two key rows
+  and publish per-channel tinted copies of the stock gamma curves in alternating buffers (quiet time),
+  Off and Grain Off put all back, a foreign row is left alone, a failed firmware check is inert.
 - afc_sm: the contrast client's attach/detach state machine (sdk/lib/afc_sm.c): boot delay, settle
   and cooldown, the stop on a gate, the callback's stop, a stop pending while live view is off, and
   every error path ending passive.
@@ -249,6 +255,22 @@ PROGRAMS = {
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
         "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore", "irq_lock", "irq_unlock",
                    "dcache_flush_all"],
+        "target": EM10II,
+    },
+    "main_tint": {
+        "sources": [
+            SIM / "main" / "test_main_tint.c",
+            PROJECTS / "main" / "main_tint_stub.S",
+            SIM / "main" / "tint_fw.S",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore", "irq_lock", "irq_unlock",
+                   "dcache_flush_all"],
+        "ldflags": ["-Wl,--section-start=.fw.tintspace=0x604bdd42",
+                    "-Wl,--section-start=.fw.tinttone2=0x604bdd81",
+                    "-Wl,--section-start=.fw.tintpick=0x604b8049",
+                    "-Wl,--section-start=.fw.tintdefault=0x604b8320"],
         "target": EM10II,
     },
     "afc_sm": {
