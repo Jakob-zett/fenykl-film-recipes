@@ -58,17 +58,17 @@ enum { VG_STOCK, VG_OFF, VG_SOFT, VG_STRONG, VG_HEAVY };	/* "Vignette", main_vig
 /* Fuji-style film recipes (own names; the film each is modelled on is in FILM-RECIPES.md). */
 const struct act_recipe act_recipes[] = {
 	{ "Stock",        LK_STOCK,          GR_OFF,    GS_OFF,  TN_OFF,  VG_STOCK },
-	{ "Chrome64",     LK_CLASSIC_CHROME, GR_WEAK,   GS_OFF,  TN_LOOK, VG_SOFT },
-	{ "Warm400",      LK_CLASSIC_CHROME, GR_STRONG, GS_OFF,  TN_LOOK, VG_STOCK },
-	{ "Street",       LK_CLASSIC_NEG,    GR_STRONG, GS_X2,   TN_LOOK, VG_STOCK },
-	{ "Skin160",      LK_PRO_NEG_STD,    GR_WEAK,   GS_X1_5, TN_LOOK, VG_STOCK },
-	{ "Vivid50",      LK_VELVIA,         GR_WEAK,   GS_OFF,  TN_LOOK, VG_STOCK },
-	{ "Cine800",      LK_ETERNA,         GR_STRONG, GS_X2,   TN_LOOK, VG_SOFT },
-	{ "Bypass",       LK_ETERNA_BB,      GR_WEAK,   GS_X1_5, TN_LOOK, VG_STRONG },
-	{ "Push400",      LK_ACROS_YE,       GR_STRONG, GS_X2,   TN_OFF,  VG_SOFT },
-	{ "Grit3200",     LK_ACROS_R,        GR_HEAVY,  GS_X3,   TN_OFF,  VG_STRONG },
-	{ "Daily",        LK_REALA_ACE,      GR_NONE,   GS_OFF,  TN_LOOK, VG_STOCK },
-	{ "Silver",       LK_ACROS,          GR_NONE,   GS_OFF,  TN_OFF,  VG_STOCK },
+	{ "Kodachrome64", LK_CLASSIC_CHROME, GR_WEAK,   GS_OFF,  TN_LOOK, VG_SOFT },
+	{ "Portra 400",   LK_CLASSIC_CHROME, GR_STRONG, GS_OFF,  TN_LOOK, VG_STOCK },
+	{ "Superia 400",  LK_CLASSIC_NEG,    GR_STRONG, GS_X2,   TN_LOOK, VG_STOCK },
+	{ "Portra 160",   LK_PRO_NEG_STD,    GR_WEAK,   GS_X1_5, TN_LOOK, VG_STOCK },
+	{ "Velvia 50",    LK_VELVIA,         GR_WEAK,   GS_OFF,  TN_LOOK, VG_STOCK },
+	{ "CineStill800", LK_ETERNA,         GR_STRONG, GS_X2,   TN_LOOK, VG_SOFT },
+	{ "BleachBypass", LK_ETERNA_BB,      GR_WEAK,   GS_X1_5, TN_LOOK, VG_STRONG },
+	{ "Tri-X 400",    LK_ACROS_YE,       GR_STRONG, GS_X2,   TN_OFF,  VG_SOFT },
+	{ "Delta 3200",   LK_ACROS_R,        GR_HEAVY,  GS_X3,   TN_OFF,  VG_STRONG },
+	{ "Reala 100",    LK_REALA_ACE,      GR_NONE,   GS_OFF,  TN_LOOK, VG_STOCK },
+	{ "Acros 100",    LK_ACROS,          GR_NONE,   GS_OFF,  TN_OFF,  VG_STOCK },
 };
 
 const unsigned int act_recipe_count = sizeof(act_recipes) / sizeof(act_recipes[0]);
