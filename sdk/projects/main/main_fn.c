@@ -1,11 +1,12 @@
 /*
  * main: the Button Function entry (sdk/docs/fnfunc.md). The action, chosen by the option "Fn
- * button" (Look group) when the entry is installed at boot: "Next look" (act_look.c, default) or
- * "Screenshot" (act_shot.c), appears under its name (help "(Fenykl) ...") in the stock function
- * pickers of Fn1, Fn2, Fn3, REC and L-Fn; a press of a button holding it runs the action in the
- * plugin task. The press still reaches the firmware, which treats the entry like Off. Presses
- * while the action is busy are ignored and logged. There is one entry per boot (one ghost
- * function ID), so a change of "Fn button" applies after the next power-on.
+ * button" (Look group) when the entry is installed at boot: "Next look" (act_look.c, default),
+ * "Screenshot" (act_shot.c) or "Next recipe" (act_recipe.c, a whole film recipe), appears under
+ * its name (help "(Fenykl) ...") in the stock function pickers of Fn1, Fn2, Fn3, REC and L-Fn; a
+ * press of a button holding it runs the action in the plugin task. The press still reaches the
+ * firmware, which treats the entry like Off. Presses while the action is busy are ignored and
+ * logged. There is one entry per boot (one ghost function ID), so a change of "Fn button" applies
+ * after the next power-on.
  */
 #include "main.h"
 #include <event.h>
@@ -16,8 +17,8 @@
 
 /* The entry's one action, chosen at install; a body without it gets no entry (MAIN_FN). */
 #if MAIN_FN
-static const char *const main_fn_names[] = { "NextLook", "Screenshot" };
-static const struct main_fn_act *const main_fn_acts[] = { &act_look, &act_shot };
+static const char *const main_fn_names[] = { "NextLook", "Screenshot", "NextRecipe" };
+static const struct main_fn_act *const main_fn_acts[] = { &act_look, &act_shot, &act_recipe };
 _Static_assert(sizeof(main_fn_names) / sizeof(main_fn_names[0]) ==
 	       sizeof(main_fn_acts) / sizeof(main_fn_acts[0]), "one action per name");
 

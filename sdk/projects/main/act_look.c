@@ -6,6 +6,8 @@
  * view, then hides. Each press is done at once (start() returns non-zero: never busy), so presses
  * in a row step through the looks.
  *
+ * "Next recipe" (act_recipe.c) shows its names in the same element (act_look_show).
+ *
  * The recipe reaches photos once the camera rebuilds its colour configuration: today after a
  * picture mode change (olympus-e120-lab e120_lab/RECIPES.md), or by the "Auto update" option once
  * that exists.
@@ -62,7 +64,9 @@ static bool act_look_claim(void)
 	return fenykl_gui_live_view();
 }
 
-static void act_look_show(const char *name)
+/* Shows name (at most FENYKL_HUD_TEXT_MAX characters drawn) for ACT_LOOK_SHOW_MS; plugin task.
+   Shared with "Next recipe" (act_recipe.c). */
+void act_look_show(const char *name)
 {
 	struct act_look_state *st = &act_look_st;
 	char text[FENYKL_HUD_TEXT_MAX + 1];

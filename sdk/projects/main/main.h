@@ -56,6 +56,26 @@ extern const struct main_fn_act act_look;
 extern const struct main_feat feat_look;
 /* act_look.c: the recipe after cur (wrapping, "Test" skipped), for the tests */
 int act_look_next(int cur, int max);
+/* act_look.c: shows name in the look name box for 2 s (plugin task), also for act_recipe.c */
+void act_look_show(const char *name);
+
+/* act_recipe.c: "Next recipe", one film recipe = five Look-group options, by names-array index */
+struct act_recipe {
+	const char *name;	/* HUD, at most FENYKL_HUD_TEXT_MAX; " ART" / " P" = the mode it needs */
+	uint8_t look;		/* "Muted look" */
+	uint8_t grain;		/* "Grain" */
+	uint8_t grain_size;	/* "Grain size" */
+	uint8_t tint;		/* "Tint" */
+	uint8_t vignette;	/* "Vignette" */
+};
+
+extern const struct main_fn_act act_recipe;
+extern const struct act_recipe act_recipes[];
+extern const unsigned int act_recipe_count;
+/* for the tests: the recipe the options hold (-1 = none), the next one, set one (refused count) */
+int act_recipe_find(void);
+int act_recipe_next(void);
+int act_recipe_apply(unsigned int i);
 
 /* main_fn.c, plugin task; no Button Function entry without the fnfunc and shot capabilities */
 #define MAIN_FN (FENYKL_HAS_FNFUNC && FENYKL_HAS_SHOT)
