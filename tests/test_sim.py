@@ -34,6 +34,9 @@ firmware functions placed at their real firmware addresses. Every C test program
   picture-mode setting and mode dial: Off writes nothing; FilmMode after a settled live view on
   P/A/S/M sets Grainy Film I once and Grain off Off; ART, Grainy Film II, a user Grain level and no
   live view are left alone.
+- main_still: the main plugin's "photo in flight" gate for the Fn actions
+  (sdk/projects/main/main_still.c): busy while a PRIM frame is in use and for a short margin after,
+  one flight per photo, the longest kept.
 - act_look: the main plugin's "Next look" Button Function action (sdk/projects/main/act_look.c):
   step order (wrap, "Test" skipped), presses set the option and are never busy.
 - act_recipe: the main plugin's "Next recipe" Button Function action (sdk/projects/main/act_recipe.c)
@@ -225,6 +228,14 @@ PROGRAMS = {
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
         "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore", "irq_lock", "irq_unlock",
                    "dcache_flush_all"],
+        "target": EM10II,
+    },
+    "main_still": {
+        "sources": [
+            SIM / "main" / "test_main_still.c",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
         "target": EM10II,
     },
     "act_recipe": {

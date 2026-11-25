@@ -7,13 +7,19 @@
  * firmware, which treats the entry like Off. Presses while the action is busy are ignored and
  * logged. There is one entry per boot (one ghost function ID), so a change of "Fn button" applies
  * after the next power-on.
+ *
+ * While a photo is in flight (main_still.c: its raw frame not yet developed) presses are held and
+ * then all applied, so a recipe change never reaches the photo just taken; after MAIN_FN_HOLD_MAX
+ * they are applied anyway (logged).
  */
 #include "main.h"
+#include "main_still.h"
 #include <event.h>
 #include <fnfunc.h>
 
 #define MAIN_FN_STOCK_TRIES 5u
 #define MAIN_FN_STOCK_TICKS (1000u / MAIN_TICK_MS)	/* between two tries after ESTOCK */
+#define MAIN_FN_HOLD_MAX (4000u / MAIN_TICK_MS)	/* ticks a press waits for a photo in flight */
 
 /* The entry's one action, chosen at install; a body without it gets no entry (MAIN_FN). */
 #if MAIN_FN
@@ -39,6 +45,8 @@ struct main_fn_state {
 	volatile uint8_t button;	/* of the last press */
 	uint32_t done;			/* presses the task has taken */
 	uint32_t ignored;		/* presses while busy */
+	uint32_t hold;			/* ticks the open presses waited for a photo in flight */
+	uint32_t held, overdue;		/* presses held; holds given up after MAIN_FN_HOLD_MAX */
 	unsigned int stock_tries;	/* installs refused with ESTOCK */
 	unsigned int wait;		/* ticks until the next try */
 	bool busy, installed, failed;
@@ -111,8 +119,9 @@ static void main_fn_install(void)
 void main_fn_tick(void)
 {
 	struct main_fn_state *st = &main_fn_st;
-	uint32_t req = st->req;
+	uint32_t req = st->req, n;
 
+	main_still_tick();
 	if (!st->installed) {
 		if (!st->failed)
 			main_fn_install();
@@ -131,11 +140,36 @@ void main_fn_tick(void)
 	}
 	if (req == st->done)
 		return;
-	if (req - st->done > 1)
-		fenykl_log_info(&main_fn_log, "%u presses at once: one taken", req - st->done);
+	if (main_still_busy() && st->hold < MAIN_FN_HOLD_MAX) {
+		if (!st->hold++) {
+			st->held++;
+			fenykl_log_info(&main_fn_log, "%s press held: a photo is in flight",
+					main_fn_buttons[st->button]);
+		}
+		return;
+	}
+	if (st->hold >= MAIN_FN_HOLD_MAX) {
+		st->overdue++;
+		fenykl_log_warn(&main_fn_log, "press held %u ms, photo still in flight: taken",
+				st->hold * MAIN_TICK_MS);
+	} else if (st->hold) {
+		fenykl_log_info(&main_fn_log, "press taken after %u ms", st->hold * MAIN_TICK_MS);
+	}
+	st->hold = 0;
+	n = req - st->done;
 	st->done = req;
-	fenykl_log_info(&main_fn_log, "%s press", main_fn_buttons[st->button]);
-	st->busy = !main_fn_act->start(st->press_us);
+	if (n > 1)
+		fenykl_log_info(&main_fn_log, "%s: %u presses", main_fn_buttons[st->button], n);
+	else
+		fenykl_log_info(&main_fn_log, "%s press", main_fn_buttons[st->button]);
+	do
+		st->busy = !main_fn_act->start(st->press_us);
+	while (--n && !st->busy);
+	if (n) {
+		st->ignored += n;
+		fenykl_log_info(&main_fn_log, "%u presses while %s is busy: ignored", n,
+				main_fn_act->name);
+	}
 }
 
 void main_fn_set_level(unsigned int level)
@@ -143,6 +177,7 @@ void main_fn_set_level(unsigned int level)
 	fenykl_log_set_level(&main_fn_log, level);
 	fenykl_log_set_level(&fenykl_fnfunc_log, level);
 	fenykl_log_set_level(main_fn_act->log, level);
+	main_still_set_level(level);
 }
 
 void main_fn_status(void)
@@ -154,6 +189,8 @@ void main_fn_status(void)
 		return;
 	fenykl_log_info(&main_fn_log, "%s: presses %u ignored %u refused %u", main_fn_act->name,
 			st->done, st->ignored, st->refused);
+	fenykl_log_info(&main_fn_log, "  held %u, overdue %u", st->held, st->overdue);
+	main_still_status();
 	fenykl_event_get_stats(&es);
 	fenykl_log_dbg(&main_fn_log, "  events %u consumed %u injected %u nested %u", es.events,
 		       es.consumed, es.injected, es.nested);
