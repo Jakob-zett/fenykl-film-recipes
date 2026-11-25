@@ -7,10 +7,12 @@
  * name is shown for 2 s in the "Next look" name box (act_look.c, act_look_show). Each press is done
  * at once (never busy), so presses in a row step through act_recipes.
  *
- * Which mode a recipe needs is in its name: " ART" = ART filter Grainy Film (I or II), the colour
- * carrier of Grain, Grain size and Tint; in P/A/S/M with picture mode Muted only its look applies.
- * " P" = P/A/S/M with picture mode Muted, no grain (Grain Off: a Grainy Film is stock black and
- * white then). "Stock" puts all five options back. olympus-e120-lab e120_lab/FILM-RECIPES.md has
+ * One mode for all: picture mode ART Grainy Film (I or II), chosen once, in P/A/S/M (the picture
+ * mode list holds the ART filters: setting 111 value 12 -> key 0x01010068, olympus-e120-lab
+ * e120_lab/MODE-CAPTURE.md) or on the mode dial. Every recipe but "Stock" turns the colour carrier
+ * on (Grain None = no grain, Weak/Strong/Heavy = grain), so look, grain, grain size and tint apply
+ * there; with picture mode Muted only the look applies. "Stock" puts all five options back (Grain
+ * Off: Grainy Film is stock black and white again). olympus-e120-lab e120_lab/FILM-RECIPES.md has
  * the table and the camera steps.
  *
  * The step starts from the recipe that matches the five options now (so a power-on with a saved
@@ -48,7 +50,7 @@ static const char *const act_recipe_look_names[LK_COUNT] = {
 	"Eterna", "RealaAce", "EternaBB", "Acros", "AcrosYe", "AcrosR", "AcrosG", "Monochrome",
 };
 
-enum { GR_OFF, GR_WEAK, GR_STRONG, GR_HEAVY };		/* "Grain", main_grain.c */
+enum { GR_OFF, GR_NONE, GR_WEAK, GR_STRONG, GR_HEAVY };	/* "Grain", main_grain.c */
 enum { GS_OFF, GS_X1_5, GS_X2, GS_X3 };			/* "Grain size", main_grain_size.c */
 enum { TN_OFF, TN_LOOK };				/* "Tint", main_tint.c ("Test" unused) */
 enum { VG_STOCK, VG_OFF, VG_SOFT, VG_STRONG, VG_HEAVY };	/* "Vignette", main_vignette.c */
@@ -56,17 +58,17 @@ enum { VG_STOCK, VG_OFF, VG_SOFT, VG_STRONG, VG_HEAVY };	/* "Vignette", main_vig
 /* Fuji-style film recipes (own names; the film each is modelled on is in FILM-RECIPES.md). */
 const struct act_recipe act_recipes[] = {
 	{ "Stock",        LK_STOCK,          GR_OFF,    GS_OFF,  TN_OFF,  VG_STOCK },
-	{ "Chrome64 ART", LK_CLASSIC_CHROME, GR_WEAK,   GS_OFF,  TN_LOOK, VG_SOFT },
-	{ "Warm400 ART",  LK_CLASSIC_CHROME, GR_STRONG, GS_OFF,  TN_LOOK, VG_STOCK },
-	{ "Street ART",   LK_CLASSIC_NEG,    GR_STRONG, GS_X2,   TN_LOOK, VG_STOCK },
-	{ "Skin160 ART",  LK_PRO_NEG_STD,    GR_WEAK,   GS_X1_5, TN_LOOK, VG_STOCK },
-	{ "Vivid50 ART",  LK_VELVIA,         GR_WEAK,   GS_OFF,  TN_LOOK, VG_STOCK },
-	{ "Cine800 ART",  LK_ETERNA,         GR_STRONG, GS_X2,   TN_LOOK, VG_SOFT },
-	{ "Bypass ART",   LK_ETERNA_BB,      GR_WEAK,   GS_X1_5, TN_LOOK, VG_STRONG },
-	{ "Push400 ART",  LK_ACROS_YE,       GR_STRONG, GS_X2,   TN_OFF,  VG_SOFT },
-	{ "Grit3200 ART", LK_ACROS_R,        GR_HEAVY,  GS_X3,   TN_OFF,  VG_STRONG },
-	{ "Daily P",      LK_REALA_ACE,      GR_OFF,    GS_OFF,  TN_OFF,  VG_STOCK },
-	{ "Silver P",     LK_ACROS,          GR_OFF,    GS_OFF,  TN_OFF,  VG_STOCK },
+	{ "Chrome64",     LK_CLASSIC_CHROME, GR_WEAK,   GS_OFF,  TN_LOOK, VG_SOFT },
+	{ "Warm400",      LK_CLASSIC_CHROME, GR_STRONG, GS_OFF,  TN_LOOK, VG_STOCK },
+	{ "Street",       LK_CLASSIC_NEG,    GR_STRONG, GS_X2,   TN_LOOK, VG_STOCK },
+	{ "Skin160",      LK_PRO_NEG_STD,    GR_WEAK,   GS_X1_5, TN_LOOK, VG_STOCK },
+	{ "Vivid50",      LK_VELVIA,         GR_WEAK,   GS_OFF,  TN_LOOK, VG_STOCK },
+	{ "Cine800",      LK_ETERNA,         GR_STRONG, GS_X2,   TN_LOOK, VG_SOFT },
+	{ "Bypass",       LK_ETERNA_BB,      GR_WEAK,   GS_X1_5, TN_LOOK, VG_STRONG },
+	{ "Push400",      LK_ACROS_YE,       GR_STRONG, GS_X2,   TN_OFF,  VG_SOFT },
+	{ "Grit3200",     LK_ACROS_R,        GR_HEAVY,  GS_X3,   TN_OFF,  VG_STRONG },
+	{ "Daily",        LK_REALA_ACE,      GR_NONE,   GS_OFF,  TN_LOOK, VG_STOCK },
+	{ "Silver",       LK_ACROS,          GR_NONE,   GS_OFF,  TN_OFF,  VG_STOCK },
 };
 
 const unsigned int act_recipe_count = sizeof(act_recipes) / sizeof(act_recipes[0]);

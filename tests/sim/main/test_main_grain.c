@@ -146,8 +146,8 @@ static void sim_option(void)
 		for (const char *c = n; *c; c++)
 			CHECK(65, *c > ' ' && *c != '=' && *c < 127);
 	}
-	CHECK(66, grain_levels[1].gain > 0 && grain_levels[2].gain > grain_levels[1].gain &&
-		  grain_levels[2].gain <= 1024u);
+	CHECK(66, grain_levels[1].gain == 0 && grain_levels[2].gain > 0 &&
+		  grain_levels[3].gain > grain_levels[2].gain && grain_levels[4].gain <= 1024u);
 	for (unsigned int i = 0; i < GRAIN_LEVELS; i++) {
 		const struct grain_level *l = &grain_levels[i];
 
@@ -239,7 +239,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	CHECK(17, sim_all_on(0) && main_grain_gain == grain_levels[2].gain && grain_st.tone_writes == 1);
 
 	/* Heavy: Grainy Film's own gain, nothing else changes */
-	main_grain_sel = 3;
+	main_grain_sel = 4;
 	sim_run(GRAIN_PERIOD);
 	CHECK(44, sim_all_on(0) && main_grain_gain == 1024u && main_grain_coef == 1024u &&
 		  main_grain_mode1 == GRAIN_MODE1_STOCK && grain_st.tone_writes == 1);

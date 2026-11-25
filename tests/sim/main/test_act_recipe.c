@@ -3,9 +3,9 @@
  * name box), stand-ins for the five Look-group options it sets (names arrays as in main_look.c with
  * look_recipes.h, main_grain.c, main_grain_size.c, main_tint.c, main_vignette.c) and for
  * fenykl_cfg_set (range check, store, call count, one option refused on request; the library's
- * saver needs firmware services the simulator lacks). Checks: the table (names fit the HUD and say
- * the mode: " ART" with grain, " P" without, "Stock" first and all stock; values in range; no two
- * recipes alike); presses set all five options, step on, wrap, and go on from a recipe found in
+ * saver needs firmware services the simulator lacks). Checks: the table (names fit the HUD; every
+ * recipe but "Stock" turns the Grainy Film colour carrier on, grain size only with grain; "Stock"
+ * first and all stock; values in range; no two recipes alike); presses set all five options, step on, wrap, and go on from a recipe found in
  * the options, else from the last one set; a look name not at its index keeps the look; a refused
  * option is counted. Logging is compiled out.
  * plugin_main sets sim_exit_code to 0 or the number of the first failure.
@@ -33,7 +33,7 @@ static const char *sim_look_names[] = {
 	"Stock", "Test", "ClassicChrome", "ClassicNeg", "Provia", "Astia", "Velvia", "ProNegStd",
 	"Eterna", "RealaAce", "EternaBB", "Acros", "AcrosYe", "AcrosR", "AcrosG", "Monochrome",
 };
-static const char *const sim_grain_names[] = { "Off", "Weak", "Strong", "Heavy" };
+static const char *const sim_grain_names[] = { "Off", "None", "Weak", "Strong", "Heavy" };
 static const char *const sim_gsize_names[] = { "Off", "x1.5", "x2", "x3" };
 static const char *const sim_tint_names[] = { "Off", "Look", "Test" };
 static const char *const sim_vig_names[] = { "Stock", "Off", "Soft", "Strong", "Heavy" };
@@ -97,10 +97,10 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 			 r->tint <= fenykl_cfg_main_tint_sel.max && r->tint != 2 &&
 			 r->vignette <= fenykl_cfg_main_vignette_sel.max);
 		if (i > 0) {
-			/* the mode in the name: grain needs the ART carrier, the rest is for P */
-			CHECK(6, r->grain ? sim_ends(r->name, " ART") : sim_ends(r->name, " P"));
-			/* no grain size, tint or vignette change without the carrier */
-			CHECK(7, r->grain || (!r->grain_size && !r->tint && !r->vignette));
+			/* one mode: every recipe turns the Grainy Film colour carrier on (None or grain) */
+			CHECK(6, r->grain != 0);
+			/* grain size only with grain */
+			CHECK(7, r->grain >= 2 || !r->grain_size);
 		}
 		for (unsigned int j = 0; j < i; j++) {
 			const struct act_recipe *q = &act_recipes[j];

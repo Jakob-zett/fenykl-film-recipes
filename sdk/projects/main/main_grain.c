@@ -59,9 +59,10 @@ struct grain_level {
 #define GRAIN_MODE1_STOCK 0x002A0000u
 #define GRAIN_STOCK { GRAIN_MODE1_STOCK, 1024u, 1024u }
 
-static const char *const grain_names[] = { "Off", "Weak", "Strong", "Heavy" };
+static const char *const grain_names[] = { "Off", "None", "Weak", "Strong", "Heavy" };
 static const struct grain_level grain_levels[] = {
 	GRAIN_STOCK,					/* Off: not applied */
+	{ GRAIN_MODE1_STOCK, 0u, 1024u },		/* None: colour carrier, no grain (run 4: std 1.9) */
 	{ GRAIN_MODE1_STOCK, 256u, 1024u },		/* Weak: a quarter of Grainy Film's */
 	{ GRAIN_MODE1_STOCK, 512u, 1024u },		/* Strong: half */
 	GRAIN_STOCK,					/* Heavy: Grainy Film's own, in colour */
