@@ -39,6 +39,10 @@ firmware functions placed at their real firmware addresses. Every C test program
   one flight per photo, the longest kept.
 - act_look: the main plugin's "Next look" Button Function action (sdk/projects/main/act_look.c):
   step order (wrap, "Test" skipped), presses set the option and are never busy.
+- main_roll: the main plugin's "Film roll" (sdk/projects/main/main_roll.c) with the "Next recipe"
+  and "Next look" actions: the counter text, a new frame per PRIM block that was free (several in
+  one tick once, skipped ones apart), Off, a loaded length keeps the frame and a changed one
+  rewinds, a running roll refuses both actions with "Film n/len", a full roll loads a new one.
 - act_recipe: the main plugin's "Next recipe" Button Function action (sdk/projects/main/act_recipe.c)
   with act_look.c's name box: the recipe table (HUD names with the mode, values in range, unique),
   presses set all five Look options and step on from the recipe found, a moved look name is kept.
@@ -236,6 +240,16 @@ PROGRAMS = {
             SIM / "hooks_em10ii" / "sim_start.S",
         ],
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "target": EM10II,
+    },
+    "main_roll": {
+        "sources": [
+            SIM / "main" / "test_main_roll.c",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore", "irq_lock", "irq_unlock",
+                   "dcache_flush_all"],
         "target": EM10II,
     },
     "act_recipe": {

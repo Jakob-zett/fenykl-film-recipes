@@ -51,6 +51,27 @@ measurement against a real Fuji camera.
   shutter. A press during that second is held until the photo is done, so a photo never gets the
   next recipe's colours.
 - **Auto update**: a new recipe reaches the next photo without changing the picture mode.
+- **Film roll** (optional, off by default): shoot a roll of 12, 24 or 36 frames with one recipe,
+  with a frame counter in the viewfinder. See below.
+
+### Film roll
+
+With *Film roll* on `12`, `24` or `36` the camera behaves like it has a roll of film in it:
+
+- A **frame counter** such as `12/36` shows in the live view (INFO screens, under the `PRE` tag of
+  pre-capture). It turns yellow when the roll is full. You can keep shooting: frames past the end
+  count on (`37/36`), as a real roll gives one or two more.
+- **One recipe per roll.** Before the first frame, *Next recipe* / *Next look* pick the roll's
+  recipe as usual. Once the first frame is taken the button refuses and shows `Film 12/36` instead.
+  The settings tab still changes anything, as a way out.
+- **New roll:** on a full roll, the next press of the button loads a new roll (counter back to 0) and
+  picks its recipe in the same press. Changing *Film roll* in the settings tab also starts a new roll.
+- The counter is the option *Roll frame* and is saved, so a roll survives a power-off. Set it to `0`
+  in the settings tab to rewind.
+- `Off` turns all of it off: no counter, and the button works as before.
+
+Turn the camera's own image review off (MENU > Setup menu > Rec View: Off) if you want the
+"don't look at it until it is developed" feeling as well.
 
 ### Why everything runs in Grainy Film
 
@@ -91,6 +112,8 @@ the button until **Stock**.
 | Start mode | Off, FilmMode | |
 | Auto update | Off, On | |
 | Name in EXIF | Off, On | |
+| Film roll | Off, 12, 24, 36 | frame counter, one recipe per roll |
+| Roll frame | 0..99 | the counter; 0 = rewind |
 | Recipe name (HUD tab) | Brief, Always, Off | |
 
 ## Building
@@ -112,7 +135,8 @@ uv run fenykl plugin build sdk/projects/main
 uv run fenykl payload info sdk/projects/main/build/em10ii/FENYKL.BIN   # must end with "loader accepts"
 ```
 
-The simulator tests (`uv run pytest tests/test_sim.py tests/test_hud_sim.py`) run without them.
+The simulator tests (`uv run pytest tests/test_sim.py tests/test_hud_sim.py`) run without them,
+except `main_look` and `main_refresh`, which include `main_look.c` and so need `look_recipes.h`.
 
 ## Known limits
 
@@ -124,6 +148,10 @@ The simulator tests (`uv run pytest tests/test_sim.py tests/test_hud_sim.py`) ru
   recipe. Photos are always right (see above).
 - **EXIF name in other modes:** the Artist field names the selected look even in modes where it does
   not apply (e.g. ART Pin Hole).
+- **Film roll counting** is not yet checked on the camera. A frame is counted when the camera takes
+  an image buffer for a new photo. Not counted: screenshots and movies. Known gaps: in a fast burst a
+  frame can now and then be missed, and with pre-capture every frame it held is counted, also those
+  it throws away.
 - Only the E-M10 Mark II with firmware 1.4.
 
 ## Credits

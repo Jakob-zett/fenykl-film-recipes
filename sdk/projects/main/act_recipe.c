@@ -27,6 +27,7 @@
 #include "main_grain_size.h"
 #include "main_tint.h"
 #include "main_vignette.h"
+#include "main_roll.h"
 #include <body.h>
 #include <fenykl.h>
 
@@ -167,10 +168,13 @@ static bool act_recipe_claim(void)
 
 static int act_recipe_start(uint32_t press_us)
 {
-	int next = act_recipe_next();
+	int next;
 	int bad;
 
 	(void)press_us;
+	if (!main_roll_fn_gate())
+		return 1;	/* a roll is running: refused, not busy */
+	next = act_recipe_next();
 	bad = act_recipe_apply((unsigned int)next);
 	act_recipe_st.presses++;
 	if (bad)

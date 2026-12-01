@@ -7,13 +7,15 @@
  * recipe but "Stock" turns the Grainy Film colour carrier on, grain size only with grain; "Stock"
  * first and all stock; values in range; no two recipes alike); presses set all five options, step on, wrap, and go on from a recipe found in
  * the options, else from the last one set; a look name not at its index keeps the look; a refused
- * option is counted. Logging is compiled out.
+ * option is counted. main_roll.c is linked for its Fn gate (no roll: every press goes on).
+ * Logging is compiled out.
  * plugin_main sets sim_exit_code to 0 or the number of the first failure.
  */
 #define FENYKL_LOG_COMPILE_LEVEL (-1)
 #define fenykl_cfg_set sim_cfg_set
 #include "../../../sdk/projects/main/act_look.c"
 #include "../../../sdk/projects/main/act_recipe.c"
+#include "../../../sdk/projects/main/main_roll.c"
 
 static unsigned int sim_sets;
 static const struct fenykl_cfg_opt *sim_refuse;

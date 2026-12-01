@@ -73,4 +73,14 @@
 #define MAIN_LAYOUT_PRECAP_Y 52
 #define MAIN_LAYOUT_PRECAP_W 64
 
+/*
+ * "Film roll" frame counter ("12/36", main_roll.c): one LV line in the second column under the
+ * pre-capture tag (y 52..75), above the focus distance block (y 233). "99/36" is 4 digits 13 px
+ * apart and the scaled '/', about 62 px; if the font makes it wider than the element, the counter
+ * shows the frame number only (logged). Not yet seen on the camera.
+ */
+#define MAIN_LAYOUT_ROLL_X MAIN_LAYOUT_X
+#define MAIN_LAYOUT_ROLL_Y 80
+#define MAIN_LAYOUT_ROLL_W 64
+
 #endif

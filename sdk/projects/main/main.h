@@ -30,6 +30,7 @@ extern const struct main_feat feat_dof;
 extern const struct main_feat feat_fmeter;
 extern const struct main_feat feat_batt;
 extern const struct main_feat feat_precap;
+extern const struct main_feat feat_roll;
 
 /* feat_focus.c, for feat_dof.c */
 uint32_t feat_focus_read(void);
@@ -58,6 +59,8 @@ extern const struct main_feat feat_look;
 int act_look_next(int cur, int max);
 /* act_look.c: shows name in the look name box for 2 s (plugin task), also for act_recipe.c */
 void act_look_show(const char *name);
+/* act_look.c: shows text (copied) for 2.5 s, not replaced by the recipe's name before (plugin task) */
+void act_look_msg(const char *text);
 /* act_look.c: the matching film recipe's name, else the look's */
 const char *act_look_current(void);
 
