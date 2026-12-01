@@ -41,6 +41,7 @@ static const struct main_feat *const main_feats[] = {
 #endif
 #if FENYKL_HAS_AFC
 	&feat_fmeter,
+	&feat_trap,		/* after the meter: reads its sample of the tick */
 #endif
 #if FENYKL_HAS_BATT
 	&feat_batt,
@@ -58,10 +59,10 @@ static const struct main_feat *const main_feats[] = {
 
 #if MAIN_HUD
 /* The HUD pool: the library's 0xD800 bytes are taken by the five features' elements; "Next look"'s
-   name box (act_look.c, 240 x 36) needs about 43 KiB more, the "Film roll" counter (main_roll.c,
-   64 x 23) 4 KiB. These strong definitions replace the library's weak ones (sdk/lib/hud_em10ii.c);
+   name box (act_look.c, 240 x 36) needs about 43 KiB more, the "Film roll" counter (main_roll.c)
+   and the trap focus tag (feat_trap.c), 64 x 23 each, 4 KiB each. These strong definitions replace the library's weak ones (sdk/lib/hud_em10ii.c);
    the payload region has room after .bss. */
-#define MAIN_HUD_POOL_WORDS ((0xD800u + 0xB000u + 0x1000u) / 4u)
+#define MAIN_HUD_POOL_WORDS ((0xD800u + 0xB000u + 0x2000u) / 4u)
 uint32_t fenykl_hud_pool[MAIN_HUD_POOL_WORDS];
 uint32_t fenykl_hud_pool_words = MAIN_HUD_POOL_WORDS;
 #endif

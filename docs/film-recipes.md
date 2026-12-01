@@ -70,6 +70,23 @@ With *Film roll* on `12`, `24` or `36` the camera behaves like it has a roll of 
   in the settings tab to rewind.
 - `Off` turns all of it off: no counter, and the button works as before.
 
+### Trap focus (step one: Show)
+
+For manual focus, especially adapted manual lenses: with *Trap focus* on `Show`, in MF the camera
+watches the contrast of the AF area and the tag **TRAP** (under the film roll counter) turns
+**green** for a second the moment the subject comes into focus: when the contrast has risen clearly
+and just passed its best, or has risen and stopped at its top. Use it as a focus confirmation while
+you turn the ring or rock back and forth.
+
+- Works in MF stills live view with the shutter button up (a half press pauses it), on the INFO
+  screens where the HUD shows. The camera must have framed once in S-AF or C-AF since power-on (the
+  focus meter needs that too).
+- *Trap sens* `Low` / `Mid` / `High`: how big the rise in contrast must be. `High` reacts to subtle
+  subjects, `Low` only to clear ones.
+- It does **not** take the picture yet. Firing the shutter by itself (`Shoot`) needs one more piece
+  of firmware research (how to press the shutter half way from the plugin); the log lines of this
+  step (`trap` in `FENYKL.LOG`, every trigger with its contrast values) are what tunes it.
+
 Turn the camera's own image review off (MENU > Setup menu > Rec View: Off) if you want the
 "don't look at it until it is developed" feeling as well.
 
@@ -114,6 +131,8 @@ the button until **Stock**.
 | Name in EXIF | Off, On | |
 | Film roll | Off, 12, 24, 36 | frame counter, one recipe per roll |
 | Roll frame | 0..99 | the counter; 0 = rewind |
+| Trap focus (Focus tab) | Off, Show | green TRAP tag when focus is reached (MF) |
+| Trap sens (Focus tab) | Low, Mid, High | rise in contrast needed |
 | Recipe name (HUD tab) | Brief, Always, Off | |
 
 ## Building
@@ -152,6 +171,9 @@ except `main_look` and `main_refresh`, which include `main_look.c` and so need `
   an image buffer for a new photo. Not counted: screenshots and movies. Known gaps: in a fast burst a
   frame can now and then be missed, and with pre-capture every frame it held is counted, also those
   it throws away.
+- **Trap focus** is not yet checked on the camera, and its thresholds come from the focus meter's
+  camera runs, not from trap tests. It only shows, it does not shoot (see above). The HUD now uses
+  all 8 elements the library allows.
 - Only the E-M10 Mark II with firmware 1.4.
 
 ## Credits

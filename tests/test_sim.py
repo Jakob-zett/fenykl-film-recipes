@@ -39,6 +39,10 @@ firmware functions placed at their real firmware addresses. Every C test program
   one flight per photo, the longest kept.
 - act_look: the main plugin's "Next look" Button Function action (sdk/projects/main/act_look.c):
   step order (wrap, "Test" skipped), presses set the option and are never busy.
+- main_trap: the main plugin's trap focus trigger (sdk/projects/main/main_trap.c) on level series:
+  noise and a sharp scene never trigger, a passing peak triggers on the first sample clearly below
+  it, a rest at the top after a few samples, a slow climb is no top, floor, sensitivities,
+  cool-down, a gap starts over.
 - main_roll: the main plugin's "Film roll" (sdk/projects/main/main_roll.c) with the "Next recipe"
   and "Next look" actions: the counter text, a new frame per PRIM block that was free (several in
   one tick once, skipped ones apart), Off, a loaded length keeps the frame and a changed one
@@ -237,6 +241,14 @@ PROGRAMS = {
     "main_still": {
         "sources": [
             SIM / "main" / "test_main_still.c",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "target": EM10II,
+    },
+    "main_trap": {
+        "sources": [
+            SIM / "main" / "test_main_trap.c",
             SIM / "hooks_em10ii" / "sim_start.S",
         ],
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],

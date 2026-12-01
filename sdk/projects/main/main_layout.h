@@ -83,4 +83,9 @@
 #define MAIN_LAYOUT_ROLL_Y 80
 #define MAIN_LAYOUT_ROLL_W 64
 
+/* Trap focus tag ("TRAP", feat_trap.c): one LV line under the film roll counter (y 80..103). */
+#define MAIN_LAYOUT_TRAP_X MAIN_LAYOUT_X
+#define MAIN_LAYOUT_TRAP_Y 108
+#define MAIN_LAYOUT_TRAP_W 64
+
 #endif

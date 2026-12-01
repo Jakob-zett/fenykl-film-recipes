@@ -31,6 +31,14 @@ extern const struct main_feat feat_fmeter;
 extern const struct main_feat feat_batt;
 extern const struct main_feat feat_precap;
 extern const struct main_feat feat_roll;
+extern const struct main_feat feat_trap;
+
+/* feat_fmeter.c, for feat_trap.c: the own contrast client's data was read this tick (MF stills
+   live view, no half press), and its level (main_fmeter.h scale) if it was a new frame. */
+bool feat_fmeter_mf_armed(void);
+bool feat_fmeter_mf_level(int32_t *level);
+/* feat_trap.c: trap focus wants the own client running */
+bool feat_trap_on(void);
 
 /* feat_focus.c, for feat_dof.c */
 uint32_t feat_focus_read(void);

@@ -11,7 +11,7 @@ sources = ["main_fn.c", "main_still.c", "main_roll.c", "act_look.c", "act_recipe
 sources = ["feat_focus.c", "feat_dof.c"]
 
 [capabilities.afc]
-sources = ["feat_fmeter.c"]
+sources = ["feat_fmeter.c", "feat_trap.c", "main_trap.c"]
 
 [capabilities.batt]
 sources = ["feat_batt.c"]
