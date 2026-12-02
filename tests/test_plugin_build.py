@@ -66,6 +66,7 @@ def test_feature_libraries_follow_the_target_capabilities():
         "log.c",
         "log_rec.c",
         "precap_em10ii.c",
+        "release_em10ii.c",
         "shot.c",
         "shot_pix.c",
         "slots.c",
@@ -345,6 +346,9 @@ def test_main_links_the_focus_meter_contrast_client_precap_and_rb_swap_for_the_e
         "fw_cam_request",
         "feat_precap",
         "fenykl_cb_seq_frame_done_cb_precap_frame_done",
+        "feat_trap",
+        "fenykl_release_shoot",
+        "fw_ui_key_inject_level",
         "fenykl_cfg_main_rbswap_on",
         "main_rbswap_base_assert",
     ):

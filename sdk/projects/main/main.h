@@ -30,6 +30,15 @@ extern const struct main_feat feat_dof;
 extern const struct main_feat feat_fmeter;
 extern const struct main_feat feat_batt;
 extern const struct main_feat feat_precap;
+extern const struct main_feat feat_roll;
+extern const struct main_feat feat_trap;
+
+/* feat_fmeter.c, for feat_trap.c: the own contrast client's data was read this tick (MF stills
+   live view, no half press), and its level (main_fmeter.h scale) if it was a new frame. */
+bool feat_fmeter_mf_armed(void);
+bool feat_fmeter_mf_level(int32_t *level);
+/* feat_trap.c: trap focus wants the own client running */
+bool feat_trap_on(void);
 
 /* feat_focus.c, for feat_dof.c */
 uint32_t feat_focus_read(void);
@@ -58,6 +67,8 @@ extern const struct main_feat feat_look;
 int act_look_next(int cur, int max);
 /* act_look.c: shows name in the look name box for 2 s (plugin task), also for act_recipe.c */
 void act_look_show(const char *name);
+/* act_look.c: shows text (copied) for 2.5 s, not replaced by the recipe's name before (plugin task) */
+void act_look_msg(const char *text);
 /* act_look.c: the matching film recipe's name, else the look's */
 const char *act_look_current(void);
 

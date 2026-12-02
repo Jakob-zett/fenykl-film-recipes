@@ -39,6 +39,14 @@ firmware functions placed at their real firmware addresses. Every C test program
   one flight per photo, the longest kept.
 - act_look: the main plugin's "Next look" Button Function action (sdk/projects/main/act_look.c):
   step order (wrap, "Test" skipped), presses set the option and are never busy.
+- main_trap: the main plugin's trap focus trigger (sdk/projects/main/main_trap.c) on level series:
+  noise and a sharp scene never trigger, a passing peak triggers on the first sample clearly below
+  it, a rest at the top after a few samples, a slow climb is no top, floor, sensitivities,
+  cool-down, a gap starts over.
+- main_roll: the main plugin's "Film roll" (sdk/projects/main/main_roll.c) with the "Next recipe"
+  and "Next look" actions: the counter text, a new frame per PRIM block that was free (several in
+  one tick once, skipped ones apart), Off, a loaded length keeps the frame and a changed one
+  rewinds, a running roll refuses both actions with "Film n/len", a full roll loads a new one.
 - act_recipe: the main plugin's "Next recipe" Button Function action (sdk/projects/main/act_recipe.c)
   with act_look.c's name box: the recipe table (HUD names with the mode, values in range, unique),
   presses set all five Look options and step on from the recipe found, a moved look name is kept.
@@ -71,6 +79,12 @@ firmware functions placed at their real firmware addresses. Every C test program
   the Artist word repointed while the Copyright switch is On, switch and Copyright copies only with
   the cache word holding the store object (filled when empty, repaired), menus and Off give back,
   wrong heads wait, the override table, changed words and writes into a copy stop the module.
+- release_em10ii: the E-M10 II shutter release (sdk/lib/release_em10ii.c) against a mock of
+  ui_key_inject_level and a model of UI_IN and TAKE: half press, full press at RdyTrig2Wait, full
+  then half release once StlTake is in TAKE's history; refusals without a key write; no
+  RdyTrig2Wait, no take, a refused full press, the real button during the wait and a half press
+  lost to a real kind-0 line all end with our presses released; a stuck UI_IN latches FAILED
+  without a write into the busy ring, and clear brings it back.
 - afc_sm: the contrast client's attach/detach state machine (sdk/lib/afc_sm.c): boot delay, settle
   and cooldown, the stop on a gate, the callback's stop, a stop pending while live view is off, and
   every error path ending passive.
@@ -238,6 +252,24 @@ PROGRAMS = {
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
         "target": EM10II,
     },
+    "main_trap": {
+        "sources": [
+            SIM / "main" / "test_main_trap.c",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "target": EM10II,
+    },
+    "main_roll": {
+        "sources": [
+            SIM / "main" / "test_main_roll.c",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["psw_get", "irq_disable_all", "irq_mask_restore", "irq_lock", "irq_unlock",
+                   "dcache_flush_all"],
+        "target": EM10II,
+    },
     "act_recipe": {
         "sources": [
             SIM / "main" / "test_act_recipe.c",
@@ -332,6 +364,16 @@ PROGRAMS = {
             SIM / "hooks_em10ii" / "sim_start.S",
         ],
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "target": EM10II,
+    },
+    "release_em10ii": {
+        "sources": [
+            SIM / "release_em10ii" / "test_release.c",
+            SIM / "release_em10ii" / "fw.S",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["ui_key_inject_level", "OlyTaskWakeup"],
         "target": EM10II,
     },
 }

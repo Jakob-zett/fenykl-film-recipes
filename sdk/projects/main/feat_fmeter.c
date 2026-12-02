@@ -37,6 +37,10 @@ struct feat_fmeter_state {
 	uint32_t renders;	/* bars drawn */
 	uint32_t refused;	/* renders refused by the library */
 	uint32_t sec_at, sec_samples, sec_calls;	/* at the last per-second line */
+	/* for trap focus (feat_trap.c), set every tick */
+	int32_t mf_level;		/* the own client's level this tick, if mf_fresh */
+	bool mf_ok;			/* the own client's data was read this tick */
+	bool mf_fresh;			/* ... and it was a new frame */
 };
 
 static struct feat_fmeter_state feat_fmeter_st = {
@@ -181,6 +185,7 @@ static void feat_fmeter_read_mf(struct main_fmeter_in *in)
 		return;
 	feat_fmeter_sample(in, buf, a->snap_cols, a->snap_rows, a->snap_pat);
 	feat_fmeter_st.key = FEAT_FMETER_KEY_MF | feat_fmeter_st.area << 8 | a->snap_pat;
+	feat_fmeter_st.mf_ok = true;
 }
 
 /* The statistics of this tick; in->fresh false if none. */
@@ -241,16 +246,28 @@ static void feat_fmeter_tick(void)
 	struct main_fmeter_in in;
 	int r;
 
+	bool want = feat_fmeter_show || feat_trap_on();
+
 	st->now += MAIN_TICK_MS;
-	fenykl_afc_poll(feat_fmeter_show);
-	if (!feat_fmeter_show) {
+	st->mf_ok = st->mf_fresh = false;
+	/* the own client runs for the bar or for trap focus */
+	fenykl_afc_poll(want);
+	if (!want) {
 		feat_fmeter_hide();
 		return;
 	}
 	feat_fmeter_read(&in);
 	st->samples += in.fresh;
 	main_fmeter_step(&st->norm, &in, st->now);
+	if (st->mf_ok && in.fresh) {
+		st->mf_fresh = true;
+		st->mf_level = st->norm.level;
+	}
 	feat_fmeter_log_sec();
+	if (!feat_fmeter_show) {
+		feat_fmeter_hide();
+		return;
+	}
 	bar = st->norm.bar;
 	if (!bar.shown) {
 		feat_fmeter_hide();
@@ -276,6 +293,19 @@ static void feat_fmeter_stop(void)
 {
 	fenykl_afc_end();
 	feat_fmeter_hide();
+}
+
+bool feat_fmeter_mf_armed(void)
+{
+	return feat_fmeter_st.mf_ok && !fenykl_af_half();
+}
+
+bool feat_fmeter_mf_level(int32_t *level)
+{
+	if (!feat_fmeter_st.mf_fresh)
+		return false;
+	*level = feat_fmeter_st.mf_level;
+	return true;
 }
 
 static void feat_fmeter_status(void)

@@ -4,12 +4,14 @@
  * fenykl_cfg_set (range check, store, call count; the library's saver needs firmware services the
  * simulator lacks). Checks: the step order wraps and skips "Test"; a press (start) sets the
  * option through fenykl_cfg_set, reports "not busy" so presses in a row step on, and counts; the
- * name element is not drawn before its feature started. Logging is compiled out.
+ * name element is not drawn before its feature started. main_roll.c is linked for its Fn gate
+ * (no roll: every press goes on). Logging is compiled out.
  * plugin_main sets sim_exit_code to 0 or the number of the first failure.
  */
 #define FENYKL_LOG_COMPILE_LEVEL (-1)
 #define fenykl_cfg_set sim_cfg_set
 #include "../../../sdk/projects/main/act_look.c"
+#include "../../../sdk/projects/main/main_roll.c"
 
 static unsigned int sim_sets;
 

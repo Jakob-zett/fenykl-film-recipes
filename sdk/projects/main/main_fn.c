@@ -14,6 +14,7 @@
  */
 #include "main.h"
 #include "main_still.h"
+#include "main_roll.h"
 #include <event.h>
 #include <fnfunc.h>
 
@@ -122,6 +123,8 @@ void main_fn_tick(void)
 	uint32_t req = st->req, n;
 
 	main_still_tick();
+	/* a screenshot holds PRIM block 0 from its press to its last step: not a frame */
+	main_roll_tick(st->busy && main_fn_act == &act_shot);
 	if (!st->installed) {
 		if (!st->failed)
 			main_fn_install();

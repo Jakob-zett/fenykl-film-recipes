@@ -51,6 +51,54 @@ measurement against a real Fuji camera.
   shutter. A press during that second is held until the photo is done, so a photo never gets the
   next recipe's colours.
 - **Auto update**: a new recipe reaches the next photo without changing the picture mode.
+- **Film roll** (optional, off by default): shoot a roll of 12, 24 or 36 frames with one recipe,
+  with a frame counter in the viewfinder. See below.
+
+### Film roll
+
+With *Film roll* on `12`, `24` or `36` the camera behaves like it has a roll of film in it:
+
+- A **frame counter** such as `12/36` shows in the live view (INFO screens, under the `PRE` tag of
+  pre-capture). It turns yellow when the roll is full. You can keep shooting: frames past the end
+  count on (`37/36`), as a real roll gives one or two more.
+- **One recipe per roll.** Before the first frame, *Next recipe* / *Next look* pick the roll's
+  recipe as usual. Once the first frame is taken the button refuses and shows `Film 12/36` instead.
+  The settings tab still changes anything, as a way out.
+- **New roll:** on a full roll, the next press of the button loads a new roll (counter back to 0) and
+  picks its recipe in the same press. Changing *Film roll* in the settings tab also starts a new roll.
+- The counter is the option *Roll frame* and is saved, so a roll survives a power-off. Set it to `0`
+  in the settings tab to rewind.
+- `Off` turns all of it off: no counter, and the button works as before.
+
+### Trap focus (Show and Shoot)
+
+For manual focus, especially adapted manual lenses: with *Trap focus* on `Show` or `Shoot`, in MF the
+camera watches the contrast of the AF area and the tag **TRAP** (under the film roll counter) turns
+**green** for a second the moment the subject comes into focus: when the contrast has risen clearly
+and just passed its best, or has risen and stopped at its top. Use `Show` as a focus confirmation
+while you turn the ring or rock back and forth.
+
+- Works in MF stills live view with the shutter button up (a half press pauses it), on the INFO
+  screens where the HUD shows. The camera must have framed once in S-AF or C-AF since power-on (the
+  focus meter needs that too).
+- *Trap sens* `Low` / `Mid` / `High`: how big the rise in contrast must be. `High` reacts to subtle
+  subjects, `Low` only to clear ones.
+- `Shoot` also **takes the picture** at that moment, as if you pressed the shutter button: the
+  plugin presses it half way, fully once the camera is ready, and lets go of both as soon as the
+  exposure has begun. One photo per trigger; after it the trap needs a few frames of live view and
+  a two-second pause before it can fire again. It does not fire while pre-capture is armed (turn
+  *Pre-capture* off, or leave the silent sequential H drive), outside the stills live view or in
+  movie. Pressing the real shutter button during the sequence cancels it; the plugin lets go of its
+  presses once you let go.
+- If the plugin could not let go of its presses (it never should), the tag turns **yellow** and
+  `Shoot` stops firing; a full press of the real shutter button puts the keys right, and setting
+  *Trap focus* to another value and back turns `Shoot` on again. The log (`release` in
+  `FENYKL.LOG`) says what happened.
+- The log lines (`trap` in `FENYKL.LOG`: every trigger with its contrast values, every shot asked
+  for; `release`: every photo with its timing, every refusal) are what tunes it.
+
+Turn the camera's own image review off (MENU > Setup menu > Rec View: Off) if you want the
+"don't look at it until it is developed" feeling as well.
 
 ### Why everything runs in Grainy Film
 
@@ -91,6 +139,10 @@ the button until **Stock**.
 | Start mode | Off, FilmMode | |
 | Auto update | Off, On | |
 | Name in EXIF | Off, On | |
+| Film roll | Off, 12, 24, 36 | frame counter, one recipe per roll |
+| Roll frame | 0..99 | the counter; 0 = rewind |
+| Trap focus (Focus tab) | Off, Show, Shoot | green TRAP tag when focus is reached (MF); Shoot also takes the photo (untested on the camera) |
+| Trap sens (Focus tab) | Low, Mid, High | rise in contrast needed |
 | Recipe name (HUD tab) | Brief, Always, Off | |
 
 ## Building
@@ -112,7 +164,8 @@ uv run fenykl plugin build sdk/projects/main
 uv run fenykl payload info sdk/projects/main/build/em10ii/FENYKL.BIN   # must end with "loader accepts"
 ```
 
-The simulator tests (`uv run pytest tests/test_sim.py tests/test_hud_sim.py`) run without them.
+The simulator tests (`uv run pytest tests/test_sim.py tests/test_hud_sim.py`) run without them,
+except `main_look` and `main_refresh`, which include `main_look.c` and so need `look_recipes.h`.
 
 ## Known limits
 
@@ -124,6 +177,21 @@ The simulator tests (`uv run pytest tests/test_sim.py tests/test_hud_sim.py`) ru
   recipe. Photos are always right (see above).
 - **EXIF name in other modes:** the Artist field names the selected look even in modes where it does
   not apply (e.g. ART Pin Hole).
+- **Film roll counting** is not yet checked on the camera. A frame is counted when the camera takes
+  an image buffer for a new photo. Not counted: screenshots and movies. Known gaps: in a fast burst a
+  frame can now and then be missed, and with pre-capture every frame it held is counted, also those
+  it throws away.
+- **Trap focus** is not yet checked on the camera, and its thresholds come from the focus meter's
+  camera runs, not from trap tests. The HUD now uses all 8 elements the library allows.
+- **Trap focus `Shoot` has never run on the camera.** It is built from static analysis of the
+  firmware (the half press is key code 0x100) and simulator tests; only the full-press path is the
+  one pre-capture already uses on the camera. The shutter lag adds to the trigger's own delay (it
+  fires a frame after the best focus), so a fast subject may be past focus in the photo. Use single
+  drive: in sequential drive the full press is held until the exposure begins and may give more than
+  one frame; with the self-timer the timer starts instead. The first camera run must check: no stuck
+  shutter state (half press shown or AF/exposure locked after a shot, the real button working
+  normally), exactly one photo per trigger, and the log lines `release: still #n ...` and
+  `trap: shoot #n` matching the photos, with no `no still`, `refused` or `failed` lines.
 - Only the E-M10 Mark II with firmware 1.4.
 
 ## Credits

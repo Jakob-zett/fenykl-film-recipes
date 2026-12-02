@@ -20,6 +20,7 @@
 #include "main.h"
 #include "main_layout.h"
 #include "main_look.h"
+#include "main_roll.h"
 #include <body.h>
 #include <fenykl.h>
 
@@ -43,7 +44,9 @@ struct act_look_state {
 	uint32_t presses, refused;
 	const char *drawn;	/* the name last drawn, NULL while hidden */
 	const char *last;	/* what was set at the last live-view tick */
+	char msg[FENYKL_HUD_TEXT_MAX + 1];	/* act_look_msg's text while it is shown */
 	bool started, lv;
+	bool showing_msg;	/* drawn is msg: kept until its time is up */
 };
 
 static struct act_look_state act_look_st = {
@@ -90,9 +93,9 @@ const char *act_look_current(void)
 	return fenykl_cfg_main_look_sel.names[s];
 }
 
-/* Shows name (at most FENYKL_HUD_TEXT_MAX characters drawn): for ACT_LOOK_SHOW_MS, or until the live
-   view ends with "Recipe name" Always; plugin task. Shared with "Next recipe" (act_recipe.c). */
-void act_look_show(const char *name)
+/* Draws name (at most FENYKL_HUD_TEXT_MAX characters) and sets its time: ACT_LOOK_SHOW_MS, or
+   until the live view ends when keep. */
+static void act_look_draw(const char *name, bool keep)
 {
 	struct act_look_state *st = &act_look_st;
 	char text[FENYKL_HUD_TEXT_MAX + 1];
@@ -111,13 +114,35 @@ void act_look_show(const char *name)
 		return;
 	}
 	st->drawn = name;
-	if (act_look_name_mode == ACT_NAME_ALWAYS) {
+	st->showing_msg = false;
+	if (keep) {
 		st->hide_tick = 0;
 		return;
 	}
 	st->hide_tick = st->ticks + ACT_LOOK_SHOW_MS / MAIN_TICK_MS;
 	if (!st->hide_tick)
 		st->hide_tick = 1;
+}
+
+/* Shows name: for ACT_LOOK_SHOW_MS, or until the live view ends with "Recipe name" Always; plugin
+   task. Shared with "Next recipe" (act_recipe.c). */
+void act_look_show(const char *name)
+{
+	act_look_draw(name, act_look_name_mode == ACT_NAME_ALWAYS);
+}
+
+/* Shows text (copied) for ACT_LOOK_SHOW_MS whatever "Recipe name" says; the recipe's name does not
+   replace it before its time is up. Plugin task; for "Film roll" (main_roll.c). */
+void act_look_msg(const char *text)
+{
+	struct act_look_state *st = &act_look_st;
+	unsigned int i;
+
+	for (i = 0; i < FENYKL_HUD_TEXT_MAX && text[i]; i++)
+		st->msg[i] = text[i];
+	st->msg[i] = 0;
+	act_look_draw(st->msg, false);
+	st->showing_msg = st->drawn == st->msg;
 }
 
 static void act_look_hide(void)
@@ -128,15 +153,19 @@ static void act_look_hide(void)
 		fenykl_hud_hide(&st->elem);
 	st->drawn = NULL;
 	st->hide_tick = 0;
+	st->showing_msg = false;
 }
 
 static int act_look_start(uint32_t press_us)
 {
 	const struct fenykl_cfg_opt *o = &fenykl_cfg_main_look_sel;
-	int next = act_look_next(main_look_sel, o->max);
+	int next;
 	int r;
 
 	(void)press_us;
+	if (!main_roll_fn_gate())
+		return 1;	/* a roll is running: refused, not busy */
+	next = act_look_next(main_look_sel, o->max);
 	r = fenykl_cfg_set(o, next);
 	act_look_st.presses++;
 	fenykl_log_info(&act_look_log, "look -> %s: %d", o->names[main_look_sel], r);
@@ -185,7 +214,7 @@ static void feat_look_tick(void)
 	st->lv = lv;
 	if (st->hide_tick && (int32_t)(st->ticks - st->hide_tick) >= 0)
 		act_look_hide();
-	if (!lv)
+	if (!lv || st->showing_msg)
 		return;
 	now = act_look_current();
 	switch (act_look_name_mode) {
