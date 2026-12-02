@@ -70,22 +70,32 @@ With *Film roll* on `12`, `24` or `36` the camera behaves like it has a roll of 
   in the settings tab to rewind.
 - `Off` turns all of it off: no counter, and the button works as before.
 
-### Trap focus (step one: Show)
+### Trap focus (Show and Shoot)
 
-For manual focus, especially adapted manual lenses: with *Trap focus* on `Show`, in MF the camera
-watches the contrast of the AF area and the tag **TRAP** (under the film roll counter) turns
+For manual focus, especially adapted manual lenses: with *Trap focus* on `Show` or `Shoot`, in MF the
+camera watches the contrast of the AF area and the tag **TRAP** (under the film roll counter) turns
 **green** for a second the moment the subject comes into focus: when the contrast has risen clearly
-and just passed its best, or has risen and stopped at its top. Use it as a focus confirmation while
-you turn the ring or rock back and forth.
+and just passed its best, or has risen and stopped at its top. Use `Show` as a focus confirmation
+while you turn the ring or rock back and forth.
 
 - Works in MF stills live view with the shutter button up (a half press pauses it), on the INFO
   screens where the HUD shows. The camera must have framed once in S-AF or C-AF since power-on (the
   focus meter needs that too).
 - *Trap sens* `Low` / `Mid` / `High`: how big the rise in contrast must be. `High` reacts to subtle
   subjects, `Low` only to clear ones.
-- It does **not** take the picture yet. Firing the shutter by itself (`Shoot`) needs one more piece
-  of firmware research (how to press the shutter half way from the plugin); the log lines of this
-  step (`trap` in `FENYKL.LOG`, every trigger with its contrast values) are what tunes it.
+- `Shoot` also **takes the picture** at that moment, as if you pressed the shutter button: the
+  plugin presses it half way, fully once the camera is ready, and lets go of both as soon as the
+  exposure has begun. One photo per trigger; after it the trap needs a few frames of live view and
+  a two-second pause before it can fire again. It does not fire while pre-capture is armed (turn
+  *Pre-capture* off, or leave the silent sequential H drive), outside the stills live view or in
+  movie. Pressing the real shutter button during the sequence cancels it; the plugin lets go of its
+  presses once you let go.
+- If the plugin could not let go of its presses (it never should), the tag turns **yellow** and
+  `Shoot` stops firing; a full press of the real shutter button puts the keys right, and setting
+  *Trap focus* to another value and back turns `Shoot` on again. The log (`release` in
+  `FENYKL.LOG`) says what happened.
+- The log lines (`trap` in `FENYKL.LOG`: every trigger with its contrast values, every shot asked
+  for; `release`: every photo with its timing, every refusal) are what tunes it.
 
 Turn the camera's own image review off (MENU > Setup menu > Rec View: Off) if you want the
 "don't look at it until it is developed" feeling as well.
@@ -131,7 +141,7 @@ the button until **Stock**.
 | Name in EXIF | Off, On | |
 | Film roll | Off, 12, 24, 36 | frame counter, one recipe per roll |
 | Roll frame | 0..99 | the counter; 0 = rewind |
-| Trap focus (Focus tab) | Off, Show | green TRAP tag when focus is reached (MF) |
+| Trap focus (Focus tab) | Off, Show, Shoot | green TRAP tag when focus is reached (MF); Shoot also takes the photo (untested on the camera) |
 | Trap sens (Focus tab) | Low, Mid, High | rise in contrast needed |
 | Recipe name (HUD tab) | Brief, Always, Off | |
 
@@ -172,8 +182,16 @@ except `main_look` and `main_refresh`, which include `main_look.c` and so need `
   frame can now and then be missed, and with pre-capture every frame it held is counted, also those
   it throws away.
 - **Trap focus** is not yet checked on the camera, and its thresholds come from the focus meter's
-  camera runs, not from trap tests. It only shows, it does not shoot (see above). The HUD now uses
-  all 8 elements the library allows.
+  camera runs, not from trap tests. The HUD now uses all 8 elements the library allows.
+- **Trap focus `Shoot` has never run on the camera.** It is built from static analysis of the
+  firmware (the half press is key code 0x100) and simulator tests; only the full-press path is the
+  one pre-capture already uses on the camera. The shutter lag adds to the trigger's own delay (it
+  fires a frame after the best focus), so a fast subject may be past focus in the photo. Use single
+  drive: in sequential drive the full press is held until the exposure begins and may give more than
+  one frame; with the self-timer the timer starts instead. The first camera run must check: no stuck
+  shutter state (half press shown or AF/exposure locked after a shot, the real button working
+  normally), exactly one photo per trigger, and the log lines `release: still #n ...` and
+  `trap: shoot #n` matching the photos, with no `no still`, `refused` or `failed` lines.
 - Only the E-M10 Mark II with firmware 1.4.
 
 ## Credits

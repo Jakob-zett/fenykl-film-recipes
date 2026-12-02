@@ -1,27 +1,41 @@
 /*
- * main: trap focus, step one (page "Focus"). With "Trap focus" on Show, in MF stills live view
+ * main: trap focus (page "Focus"). With "Trap focus" on Show or Shoot, in MF stills live view
  * while the own contrast client runs (sdk/docs/afc.md), the trigger (main_trap.c) follows the
  * focus meter's level of the metered area and the tag "TRAP" (second column, under the film roll
- * counter) turns from white to green for TRAP_SHOW_MS each time it would fire: the subject has just
- * come into focus. Nothing is pressed: this step checks the trigger on the camera. Shoot, the
- * injected shutter press, needs the half press's key code first (not yet known: the stock code
- * only injects the full press, ui_key_inject_level 0x101, which pre-capture uses under a real half
- * press).
+ * counter) turns from white to green for TRAP_SHOW_MS each time it fires: the subject has just
+ * come into focus. Show presses nothing. Shoot also asks the shutter release library
+ * (sdk/docs/release.md) for one still: half press, full press once TAKE is ready, both released.
+ * Not while pre-capture is armed or busy (it would take our half press for the user's), not
+ * outside stills live view or in movie. The half press detaches the own client: the trap disarms
+ * as the still is taken and arms again with a new baseline. After a release failure the tag turns
+ * yellow and Shoot stays inert until Trap focus is set to another mode and back. Shoot is not run
+ * on the camera yet.
  *
  * "Trap sens" Low/Mid/High sets the rise the peak needs over the baseline (main_trap_cfgs). The
  * client detaches at any half press (afc gate 0x010), so the trap is armed only while the shutter
  * button is up. Each trigger logs its last levels, the baseline and the peak, for tuning.
  */
+#include <body.h>
 #include "main.h"
 #include "main_fmeter.h"
 #include "main_trap.h"
+#if FENYKL_HAS_RELEASE
+#include <release.h>
+#endif
+#if FENYKL_HAS_PRECAP
+#include <precap.h>
+#endif
 
 #define TRAP_SHOW_MS 1000u	/* green after a trigger */
 #define TRAP_TEXT "TRAP"
 #define TRAP_SHORT "TR"		/* if TRAP_TEXT does not fit the element */
 
-enum { TRAP_OFF, TRAP_SHOW };
+enum { TRAP_OFF, TRAP_SHOW, TRAP_SHOOT };
+#if FENYKL_HAS_RELEASE
+static const char *const trap_modes[] = { "Off", "Show", "Shoot" };
+#else
 static const char *const trap_modes[] = { "Off", "Show" };
+#endif
 static const char *const trap_sens_names[] = { "Low", "Mid", "High" };
 _Static_assert(sizeof(trap_sens_names) / sizeof(trap_sens_names[0]) ==
 	       sizeof(main_trap_cfgs) / sizeof(main_trap_cfgs[0]), "one setting per name");
@@ -33,9 +47,11 @@ FENYKL_CFG_ENUM(feat_trap_mode, "main.trap.mode", "Trap focus", &feat_trap_grp, 
 		trap_modes);
 FENYKL_CFG_ENUM(feat_trap_sens, "main.trap.sens", "Trap sens", &feat_trap_grp, 1, trap_sens_names);
 
-enum trap_tag { TRAP_TAG_NONE, TRAP_TAG_ARMED, TRAP_TAG_FIRED };
+enum trap_tag { TRAP_TAG_NONE, TRAP_TAG_ARMED, TRAP_TAG_FIRED, TRAP_TAG_FAILED };
 
-static const uint8_t trap_inks[][3] = { FENYKL_HUD_WHITE, FENYKL_HUD_WHITE, FENYKL_HUD_GREEN };
+static const uint8_t trap_inks[][3] = {
+	FENYKL_HUD_WHITE, FENYKL_HUD_WHITE, FENYKL_HUD_GREEN, FENYKL_HUD_YELLOW,
+};
 
 struct feat_trap_state {
 	struct fenykl_hud_elem elem;
@@ -45,6 +61,8 @@ struct feat_trap_state {
 	uint32_t now;			/* ms, MAIN_TICK_MS per tick */
 	uint32_t green_until;		/* ms; 0 = none */
 	uint32_t samples, refused;
+	uint32_t shoots, shoot_refused;	/* Shoot: stills asked for, not asked (gate or library) */
+	int mode;			/* the last tick's mode */
 	bool armed;
 };
 
@@ -83,9 +101,16 @@ static int feat_trap_start(void)
 				TRAP_SHORT);
 	}
 	r = fenykl_hud_add(&st->elem);
-	if (r)
+	if (r) {
 		fenykl_log_err(&feat_trap_log, "hud add %d", r);
-	return r;
+		return r;
+	}
+#if FENYKL_HAS_RELEASE
+	/* without the task Shoot only refuses; Show keeps working */
+	if (fenykl_release_start())
+		fenykl_log_err(&feat_trap_log, "no shutter release task: Shoot is inert");
+#endif
+	return 0;
 }
 
 /* The last levels, the baseline and the peak of a trigger, in log2 hundredths. */
@@ -126,15 +151,77 @@ static void feat_trap_draw(enum trap_tag tag)
 	st->shown = tag;
 }
 
+#if FENYKL_HAS_RELEASE
+/* Why Shoot may not take a still now, NULL if it may. */
+static const char *feat_trap_shoot_gate(void)
+{
+	if (!fenykl_gui_live_view())
+		return "not in live view";
+	if (fenykl_cnt_movie())
+		return "movie";
+#if FENYKL_HAS_PRECAP
+	if (fenykl_precap_state() != FENYKL_PRECAP_OFF)
+		return "pre-capture armed";
+#endif
+	return NULL;
+}
+
+/* Shoot: one still for this trigger. */
+static void feat_trap_shoot(void)
+{
+	struct feat_trap_state *st = &feat_trap_st;
+	const char *why = feat_trap_shoot_gate();
+	int r = FENYKL_RELEASE_ENOTASK;
+
+	if (!why) {
+		r = fenykl_release_shoot();
+		if (!r) {
+			st->shoots++;
+			fenykl_log_info(&feat_trap_log, "shoot #%u", st->shoots);
+			return;
+		}
+	}
+	st->shoot_refused++;
+	fenykl_log_warn(&feat_trap_log, "no shot: %s (%d)", why ? why : "release refused", r);
+}
+
+/* Shoot's tag after a release failure; leaving Shoot clears the failure. */
+static bool feat_trap_failed(int mode)
+{
+	struct feat_trap_state *st = &feat_trap_st;
+	bool failed = fenykl_release_state() == FENYKL_RELEASE_FAILED;
+
+	if (mode != st->mode) {
+		if (st->mode == TRAP_SHOOT && failed) {
+			fenykl_release_clear();
+			fenykl_log_info(&feat_trap_log, "release failure cleared");
+		}
+		st->mode = mode;
+	}
+	return mode == TRAP_SHOOT && failed;
+}
+#else
+static void feat_trap_shoot(void)
+{
+}
+
+static bool feat_trap_failed(int mode)
+{
+	(void)mode;
+	return false;
+}
+#endif
+
 static void feat_trap_tick(void)
 {
 	struct feat_trap_state *st = &feat_trap_st;
 	const struct main_trap_cfg *cfg;
 	int32_t level;
-	bool armed;
-	int sens = feat_trap_sens;
+	bool armed, failed;
+	int sens = feat_trap_sens, mode = feat_trap_mode;
 
 	st->now += MAIN_TICK_MS;
+	failed = feat_trap_failed(mode);
 	armed = feat_trap_on() && feat_fmeter_mf_armed();
 	if (armed != st->armed) {
 		st->armed = armed;
@@ -153,6 +240,8 @@ static void feat_trap_tick(void)
 		st->samples++;
 		if (main_trap_step(&st->trap, level, st->now, cfg)) {
 			feat_trap_log_trigger(&st->trap);
+			if (mode == TRAP_SHOOT && !failed)
+				feat_trap_shoot();
 			st->green_until = st->now + TRAP_SHOW_MS;
 			if (!st->green_until)
 				st->green_until = 1;
@@ -160,7 +249,7 @@ static void feat_trap_tick(void)
 	}
 	if (st->green_until && (int32_t)(st->now - st->green_until) >= 0)
 		st->green_until = 0;
-	feat_trap_draw(st->green_until ? TRAP_TAG_FIRED : TRAP_TAG_ARMED);
+	feat_trap_draw(st->green_until ? TRAP_TAG_FIRED : failed ? TRAP_TAG_FAILED : TRAP_TAG_ARMED);
 }
 
 static void feat_trap_stop(void)
@@ -178,6 +267,10 @@ static void feat_trap_status(void)
 			st->trap.triggers, st->trap.starts);
 	if (st->refused)
 		fenykl_log_warn(&feat_trap_log, "  tag refused %u", st->refused);
+#if FENYKL_HAS_RELEASE
+	fenykl_log_info(&feat_trap_log, "  shoots %u not shot %u", st->shoots, st->shoot_refused);
+	fenykl_release_status();
+#endif
 }
 
 const struct main_feat feat_trap = {

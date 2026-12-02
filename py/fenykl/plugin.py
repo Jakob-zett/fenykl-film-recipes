@@ -31,6 +31,7 @@ LIB_CAPABILITIES = {
     "ui.c": "ui",
     "ui_em10ii.c": "ui",
     "precap_em10ii.c": "precap",
+    "release_em10ii.c": "release",
     "devmon_proto.c": "devmon",
     "devmon_em10ii.c": "devmon",
     "devmon_cpu1_em10ii.c": "devmon",

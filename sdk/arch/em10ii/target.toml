@@ -2,7 +2,7 @@
 # cfg libraries, the settings tab (lib/ui.c + ui_em10ii.c), the HUD library (lib/hud.c +
 # hud_rle.c + hud_em10ii.c: image widgets on the live-view info panel), the body API's lens, batt, afc, wb_base and shot groups (fenykl_body.h), the
 # screenshot (lib/shot.c), the own contrast client
-# (lib/afc.c), pre-capture (lib/precap_em10ii.c), data slots (lib/slots.c), code hooks (hooks.c,
+# (lib/afc.c), pre-capture (lib/precap_em10ii.c), the shutter release (lib/release_em10ii.c), data slots (lib/slots.c), code hooks (hooks.c,
 # CPU0 I-cache only), the event layer (lib/event.c) and Button Function entries
 # (lib/fnfunc_em10ii.c); no CPU1 runtime yet.
 model = "E-M10II"                      # FENYKL.BIN header model field, checked by the loader (<= 8 ASCII chars)
@@ -49,6 +49,8 @@ capabilities = [
   "pmode",
   # shot: the screenshot (lib/shot.c), PRIM still-image pool block 0 lent for the write
   "shot",
+  # release: one still through injected half and full presses (lib/release_em10ii.c)
+  "release",
   # devmon: the dev monitor (lib/devmon_*.c, docs/devmon.md), opt-in: linked only into plugins
   # whose plugin.toml has a [capabilities.devmon] table
   "devmon",

@@ -79,6 +79,12 @@ firmware functions placed at their real firmware addresses. Every C test program
   the Artist word repointed while the Copyright switch is On, switch and Copyright copies only with
   the cache word holding the store object (filled when empty, repaired), menus and Off give back,
   wrong heads wait, the override table, changed words and writes into a copy stop the module.
+- release_em10ii: the E-M10 II shutter release (sdk/lib/release_em10ii.c) against a mock of
+  ui_key_inject_level and a model of UI_IN and TAKE: half press, full press at RdyTrig2Wait, full
+  then half release once StlTake is in TAKE's history; refusals without a key write; no
+  RdyTrig2Wait, no take, a refused full press, the real button during the wait and a half press
+  lost to a real kind-0 line all end with our presses released; a stuck UI_IN latches FAILED
+  without a write into the busy ring, and clear brings it back.
 - afc_sm: the contrast client's attach/detach state machine (sdk/lib/afc_sm.c): boot delay, settle
   and cooldown, the stop on a gate, the callback's stop, a stop pending while live view is off, and
   every error path ending passive.
@@ -358,6 +364,16 @@ PROGRAMS = {
             SIM / "hooks_em10ii" / "sim_start.S",
         ],
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "target": EM10II,
+    },
+    "release_em10ii": {
+        "sources": [
+            SIM / "release_em10ii" / "test_release.c",
+            SIM / "release_em10ii" / "fw.S",
+            SIM / "hooks_em10ii" / "sim_start.S",
+        ],
+        "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
+        "mocked": ["ui_key_inject_level", "OlyTaskWakeup"],
         "target": EM10II,
     },
 }

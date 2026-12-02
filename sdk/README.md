@@ -30,6 +30,7 @@ monitor; `main` and
 | E-M10 II HUD (`lib/hud.c` + `lib/hud_em10ii.c` + `lib/hud_rle.c`: elements as stock image widgets on the live-view info panel through three GUI slots, INFO-screen property, palette pick below 0x80, camera font and live-view images) | simulator (`tests/test_hud_sim.py`: text with the E-M10 II font and images, the visibility predicate, output device, palette pick, the widget backend against GUI mocks, the encoder); camera: the widget mechanism with one widget (2026-11-17: shown on every still INFO screen on LCD and EVF, gone in movie and the menu, no GUI heap leak over 28 panel builds); the overlay it replaces drew `projects/main`'s blocks (2026-10-23) |
 | E-M10 II own contrast client (`lib/afc.c` with `arch/em10ii/fenykl_body.h`) and `projects/main`'s focus meter | **works on the camera** (2026-10-26): the read-only meter in S-AF and C-AF; in MF 4 attaches, callbacks in an ISR at 31 or 64 frames/s, every stop done, S-AF locking after MF, no error, no call on another core. Not run: a half press while attached |
 | E-M10 II pre-capture (`lib/precap_em10ii.c`, `precap` capability) and `projects/main`'s option and `PRE` tag | builds; the mechanism (injected press, hold 6, commit, cancel, fail-safes) **works on the camera** in a prototype plugin (2026-10-28: 7 silent H bursts, 46 files matching the log); the library form in `projects/main` tried by hand (2026-10-28), without a log check |
+| E-M10 II shutter release (`lib/release_em10ii.c`, `release` capability) and `projects/main`'s trap focus `Shoot` | simulator (`tests/test_sim.py`, `release_em10ii`); not run on the camera. The injected half press (0x100, kind 0) is static analysis; the full press path is pre-capture's (`docs/release.md`) |
 | E-M10 II dev monitor (`lib/devmon_*.c`, opt-in `devmon` capability, `projects/devmon1`, `fenykl dev`, `fenykl tp build`) | **works on the camera** (2026-11-17, relay boot): the access point, protocol v1 PING, READ (505 KiB/s with 8 KiB pieces and a 1 ms pause), WRITE and read-back, a test program, FENYKL.* put/get/del, the name refusals, the power-off sequence; KEY, the FENYKL.BIN refusal, the WRITE deny ranges, the cached WRITE, `fenykl dev screen` (OSD layers to PNG), the memory sampler (`fenykl dev sample`), the read-only photo and screenshot fetch and FLIST: simulator and host tests only (`tests/test_devmon.py`) |
 | E-M10 II hooks (`arch/em10ii/hooks.c`, CPU0 I-cache invalidate) | simulator (`tests/test_sim.py`, `hooks_em10ii`); the I-cache invalidate verified on the camera with a probe (2026-10); a hook probe installed its hooks on the camera (2026-10-19) and removed them cleanly, CPU0 only (2026-10-20) |
 
@@ -631,7 +632,7 @@ applies that loader's checks in the loader's order (`payload.check_image`).
 | path | purpose |
 |---|---|
 | `include/fenykl.h` | SDK header, camera-independent; includes `fenykl_fw.h` and `fenykl_target.h` |
-| `include/log.h`, `include/cfg.h`, `include/event.h`, `include/fnfunc.h`, `include/hud.h`, `include/ui.h`, `include/shot.h`, `include/precap.h`, `include/devmon.h` | logging, configuration, event layer, Button Function entries, HUD, settings tab, screenshot, pre-capture and dev monitor library APIs |
+| `include/log.h`, `include/cfg.h`, `include/event.h`, `include/fnfunc.h`, `include/hud.h`, `include/ui.h`, `include/shot.h`, `include/precap.h`, `include/release.h`, `include/devmon.h` | logging, configuration, event layer, Button Function entries, HUD, settings tab, screenshot, pre-capture, shutter release and dev monitor library APIs |
 | `include/body.h` | body API: camera state by capability, implemented per camera in `arch/<camera>/fenykl_body.h` (Body API) |
 | `lib/` | SDK library, linked into every plugin (`--gc-sections` drops what is unused) |
 | `lib/start.c` | clears `.bss`, skips a USB boot (`fenykl_usb_attached`), calls `plugin_main` |
@@ -647,6 +648,7 @@ applies that loader's checks in the loader's order (`payload.check_image`).
 | `lib/hud_int.h`, `lib/hud_em10ii.c`, `lib/hud_rle.c` | its camera parts: the GUI image widgets (three slots), visibility (INFO-screen property), output device and palette pick, and the fmt 0x03 encoder of their bitmaps |
 | `lib/shot.c`, `lib/shot_pix.c`, `lib/shot_int.h` | screenshot library: the panel (live view and OSD layers) to `C:\SHOTnnnn.PPM` in strips, `shot_pix.c` the firmware-free pixel work; doc `docs/shot.md` |
 | `lib/precap_em10ii.c` | pre-capture, E-M10 II only (silent sequential H): injected full press, frames held in the Base sequence's slot wrappers, commit and cancel, slot install and restore, fail-safes; doc `docs/precap.md` |
+| `lib/release_em10ii.c` | shutter release, E-M10 II only: one still through injected half and full presses from a CPU0 task, both always released; doc `docs/release.md` |
 | `lib/devmon_em10ii.c`, `lib/devmon_cpu1_em10ii.c`, `lib/devmon_proto.c`, `lib/devmon_int.h` | dev monitor, opt-in (`[capabilities.devmon]` in plugin.toml): CPU0 monitor and test program tasks, the CPU1 server, the protocol helpers; doc `docs/devmon.md` |
 | `tp/` | test programs of the dev monitor: `tp_crt.c` (header), `tp.ld` (slot link), `examples/`, `sampler/` (the memory sampler of `fenykl dev sample`); API `include/tp.h` |
 | `lib/ui.c`, `lib/ui_int.h` | settings tab library, option core: the list of the cfg options and its limits, the values and cfg calls, install start, stock word check, "not saved" state; doc `docs/ui.md` |
@@ -677,9 +679,9 @@ applies that loader's checks in the loader's order (`payload.check_image`).
 4. List the SDK features it supports in `capabilities` (`target.toml`). Each becomes
    `FENYKL_HAS_<NAME>=1` in every compile, next to `FENYKL_TARGET_<CAMERA>=1`. `cpu1` marks a
    CPU1 runtime, which no target has yet; a plugin with `cpu1_sources` does not build for a camera without it.
-   `event`, `fnfunc`, `hud`, `ui`, `afc`, `shot` and `precap` select library files (`LIB_CAPABILITIES`
+   `event`, `fnfunc`, `hud`, `ui`, `afc`, `shot`, `precap` and `release` select library files (`LIB_CAPABILITIES`
    in `py/fenykl/plugin.py`): without them `lib/event.c`, `fnfunc_em10ii.c`, `hud.c` + `hud_rle.c`, `ui.c`, `afc.c` +
-   `afc_sm.c`, `shot.c` + `shot_pix.c`, `precap_em10ii.c` are not built. `ui` also needs the
+   `afc_sm.c`, `shot.c` + `shot_pix.c`, `precap_em10ii.c`, `release_em10ii.c` are not built. `ui` also needs the
    camera's page, `lib/ui_<camera>.c`.
    `afc`, `lens`, `batt`, `shot` and `wb_base` are groups of `include/body.h`: list one once
    `arch/<camera>/fenykl_body.h` implements it (the file must exist, with the GUI predicates, before
